@@ -2,10 +2,10 @@
 % 引言
 \label{sec:intro}
 
-Modern AI datacenters dedicate entire GPU servers to serving and training large language models (LLMs), including models whose parameters and working state exceed one GPU's video random access memory (VRAM).
-% 现代 AI 数据中心将整台 GPU 服务器专用于大语言模型（LLM）的服务与训练，其中包括参数与工作状态超出单卡显存（VRAM）的模型。
-Because arrivals and workloads across models are bursty and skewed, a dedicated AI host must execute low latency inference steps and training updates while continuously loading, parking, waking, and multiplexing gigabyte scale models under strict targets for time to first token (TTFT) and time per output token (TPOT).
-% 由于跨模型的请求到达与训练负载具有突发性和偏斜性，专用 AI 主机必须高效执行低延迟推理步与训练更新，同时在严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标下持续加载、停放、唤醒并复用数十 GB 级模型。
+Modern AI datacenters dedicate entire GPU servers to large language model (LLM) workloads, including models whose parameters and working state exceed one GPU's video random access memory (VRAM).
+% 现代 AI 数据中心将整台 GPU 服务器专用于大语言模型（LLM）负载，其中包括参数与工作状态超出单卡显存（VRAM）的模型。
+Because arrivals and workloads across models are bursty and skewed, a dedicated AI host must execute low latency inference steps while continuously loading, parking, waking, and multiplexing gigabyte scale models under strict targets for time to first token (TTFT) and time per output token (TPOT).
+% 由于跨模型的请求到达与负载具有突发性和偏斜性，专用 AI 主机必须高效执行低延迟推理步，同时在严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标下持续加载、停放、唤醒并复用数十 GB 级模型。
 
 Yet existing serving stacks pay a steep tax across steady state latency, usable GPU memory, multi model sharing, and lifecycle transitions.
 % 然而，现有服务栈在稳态延迟、可用显存、多模型共享与生命周期切换四个维度均付出了高昂代价。
@@ -34,8 +34,8 @@ Strata~\cite{strata2025} offloads sparse MoE experts above Linux, yet entangles 
 Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl}, and CRIU~\cite{criu} reduce kernel crossings or snapshot POSIX processes, yet retain threads, anonymous pages, and closed vendor GPU drivers.
 % Exokernel、unikernel 与 CRIU 减少了内核穿越或对 POSIX 进程打快照，但仍保留线程、匿名页与封闭厂商 GPU 驱动。
 
-Our central thesis is that dedicated AI servers should tear down these general purpose abstractions and elevate the \textbf{model} itself to the first class OS abstraction.
-% 我们的核心论断是，专用 AI 服务器应当拆除这些通用抽象，将\textbf{模型}本身提升为操作系统的一等抽象。
+Our central thesis is that dedicated AI servers should replace these general purpose abstractions and elevate the \textbf{model} itself to the first class OS abstraction.
+% 我们的核心论断是，专用 AI 服务器应当以模型原生抽象取代这些通用抽象，将\textbf{模型}本身提升为操作系统的一等抽象。
 Removing the runtime user kernel boundary is sound because a model execution follows a fixed compute graph over compiled operators while weights, prompts, and KV blocks remain passive data.
 % 移除运行时用户内核边界在安全上是成立的，因为模型执行遵循已编译算子构成的固定计算图，而权重、提示词与 KV 块始终是被动数据。
 Verifying the operator bundle once at install time keeps even corrupted or hostile weights confined to numerical outputs and out of kernel state, while keeping model declarations and stateless serving policies cleanly separable inside ring 0.

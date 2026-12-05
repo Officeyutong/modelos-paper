@@ -63,8 +63,8 @@ We evaluate \sys{} on Intel Core Ultra 9 285K and RTX~5090 hosts running hybrid 
 % \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍；将 Qwen3.5-27B 唤醒至就绪仅需 735~ms（停放耗时 59.6~ms），唤醒较 vLLM Sleep Level 2 快 34.0 倍，停放较 vLLM Sleep Level 1 快 156.7 倍。
 On multi model serving, \sys{} matches kvcached and CUDA MPS at 100\% SLO attainment on two models, achieves 81.8\% SLO with 105.3~ms median TTFT on four models, and reaches 67.7\% attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
 % 在多模型服务上，\sys{} 在双模型负载取得 100\% SLO 达成率追平 kvcached 与 CUDA MPS，在四模型负载以 105.3~ms 中位 TTFT 取得 81.8\% 达成率，并在八模型完整 31 笔请求窗口取得 67.7\% 达成率（8 个模型中 6 个达 90\% 以上、中位 TTFT 673.8~ms），较固定放置高 22.5 个百分点且 TTFT 低 4.46 倍。
-Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving beats Linux on the identical Qwen3.5-27B Image by 12.3\% TTFT and 7.9\% TPOT, sustains 11.31~ms concurrent TPOT on GLM-4.7-Flash, and cuts Flash rate sweep TTFT to 655~ms, up to 14.83$\times$ faster than Linux baselines.
-% 直接控制 GPU 2~MiB 大页与可重放 GPU 页故障分别将 27B 的 TTFT 加速 2.56 倍与 36.2 倍；在单模型服务中，\sys{} 在完全相同的 Qwen3.5-27B Image 上较 Linux 将 TTFT 提升 12.3\%、TPOT 提升 7.9\%，在 GLM-4.7-Flash 并发下维持 11.31~ms TPOT 并将速率扫描 TTFT 压至 655~ms（较 Linux 基线最高快 14.83 倍）。
+Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving beats Linux on the identical Qwen3.5-27B Image by 13.1\% TTFT and 8.2\% TPOT, sustains 11.31~ms concurrent TPOT on GLM-4.7-Flash, and cuts Flash rate sweep TTFT to 655~ms, up to 14.83$\times$ faster than Linux baselines.
+% 直接控制 GPU 2~MiB 大页与可重放 GPU 页故障分别将 27B 的 TTFT 加速 2.56 倍与 36.2 倍；在单模型服务中，\sys{} 在完全相同的 Qwen3.5-27B Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%，在 GLM-4.7-Flash 并发下维持 11.31~ms TPOT 并将速率扫描 TTFT 压至 655~ms（较 Linux 基线最高快 14.83 倍）。
 
 This paper makes the following contributions:
 % 本文做出以下三项贡献：

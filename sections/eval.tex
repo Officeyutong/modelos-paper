@@ -63,7 +63,7 @@ RQ3 & 2~MiB GPU Pages & 27B TTFT / TPOT & \textbf{244.6~ms} / \textbf{12.75~ms} 
 RQ3 & GPU Page Faults & 27B TTFT & \textbf{247.0~ms} & Serialized copy 8,936.2~ms & \textbf{36.2$\times$} faster TTFT \\
 RQ3 & Copy Engine Overlap & Copy plus compute & \textbf{20.00~ms} & Serialized stream 31.97~ms & \textbf{1.60$\times$} faster overlap \\
 \midrule
-RQ4 & Same Image 27B OS & TTFT / TPOT / Interrupts & \textbf{6,060~ms} / \textbf{9.91~ms} / \textbf{0}, 4.27~MiB & Linux same Image 6,804~ms / 10.69~ms / 43,215, 16.0~MiB & \textbf{12.3\%} TTFT, \textbf{7.9\%} TPOT, \textbf{3.75$\times$} text \\
+RQ4 & Same Image 27B OS & TTFT / TPOT / Interrupts & \textbf{6,018~ms} / \textbf{9.88~ms} / \textbf{0}, 4.27~MiB & Linux same Image 6,804~ms / 10.69~ms / 43,215, 16.0~MiB & \textbf{13.1\%} TTFT, \textbf{8.2\%} TPOT, \textbf{3.75$\times$} text \\
 RQ4 & 27B \& Flash Agent & Median TPOT & \textbf{9.86~ms} 27B, \textbf{11.97~ms} Flash & SGLang MTP 18.21~ms, llama.cpp 106.76~ms & \textbf{1.85$\times$} and \textbf{8.9$\times$} faster \\
 RQ4 & Flash Rate Sweep & 1x / out2x TTFT & \textbf{655.1~ms} / \textbf{704.3~ms}, \textbf{100\%} SLO & Baseline 9,714.2~ms, Strata 1,190.0~ms & \textbf{14.83$\times$} and \textbf{1.69$\times$} TTFT \\
 RQ4 & 27B Sweep \& Code & TPOT / SLO / Rust LOC & \textbf{10.69~ms} / \textbf{100\%} 18 pts / \textbf{67,328} LOC & --- & 100\% SLO, 0 interrupts \\
@@ -197,10 +197,10 @@ Figure~\ref{fig:rq4_perf} presents the agent decode latency comparison in panel~
 
 Holding the Qwen3.5-27B Model Image, weights, and compiled CUDA kernels constant isolates the direct runtime cost of Linux and the vendor driver.
 % 保持 Qwen3.5-27B Model Image、权重与已编译 CUDA 内核完全一致，直接隔离出 Linux 与厂商驱动的运行时开销。
-On the identical 5 request multiturn agent trace in Figure~\ref{fig:rq4_perf}(a), \sys{} achieves 6,060.5~ms median TTFT and 9.91~ms median TPOT with 10.45~ms p99 TPOT, 0 runtime interrupts, and 4.27~MiB of kernel text, whereas running the same Image on Linux records 6,804.3~ms TTFT and 10.69~ms TPOT with 11.37~ms p99 TPOT, 43,215 interrupts, and 16.00~MiB of kernel text plus 5.08~MiB of kernel modules.
-% 在图~\ref{fig:rq4_perf}(a) 完全相同的 5 笔多轮智能体轨迹上，\sys{} 取得 6,060.5~ms 中位 TTFT、9.91~ms 中位 TPOT（p99 为 10.45~ms）、0 次运行时中断与 4.27~MiB 内核代码段，而在 Linux 上运行同一 Image 则录得 6,804.3~ms TTFT、10.69~ms TPOT（p99 为 11.37~ms）、43,215 次中断以及 16.00~MiB 内核代码段加 5.08~MiB 内核模块。
-Eliminating OS and driver overhead speeds up TTFT by 12.3\% and decode TPOT by 7.9\% while shrinking core kernel text by 3.75$\times$.
-% 消除操作系统与驱动开销带来 12.3\% 的 TTFT 加速与 7.9\% 的解码 TPOT 加速，同时将核心内核代码段缩小 3.75 倍。
+On the identical 5 request multiturn agent trace in Figure~\ref{fig:rq4_perf}(a), \sys{} achieves 6,017.9~ms median TTFT and 9.88~ms median TPOT with 0 runtime interrupts and 4.27~MiB of kernel text, whereas running the same Image on Linux records 6,804.3~ms TTFT and 10.69~ms TPOT with 11.37~ms p99 TPOT, 43,215 interrupts, and 16.00~MiB of kernel text plus 5.08~MiB of kernel modules.
+% 在图~\ref{fig:rq4_perf}(a) 完全相同的 5 笔多轮智能体轨迹上，\sys{} 取得 6,017.9~ms 中位 TTFT、9.88~ms 中位 TPOT、0 次运行时中断与 4.27~MiB 内核代码段，而在 Linux 上运行同一 Image 则录得 6,804.3~ms TTFT、10.69~ms TPOT（p99 为 11.37~ms）、43,215 次中断以及 16.00~MiB 内核代码段加 5.08~MiB 内核模块。
+Eliminating OS and driver overhead speeds up TTFT by 13.1\% and decode TPOT by 8.2\% while shrinking core kernel text by 3.75$\times$.
+% 消除操作系统与驱动开销带来 13.1\% 的 TTFT 加速与 8.2\% 的解码 TPOT 加速，同时将核心内核代码段缩小 3.75 倍。
 Against Linux serving engines on Qwen3.5-27B, \sys{} sustains 9.86~ms best agent TPOT, 1.85$\times$ faster than SGLang MTP with standard prefix caching at 18.21~ms while reaching 20,480 cached prefix tokens at p99, and achieves 100\% SLO across all 18 rate sweep points at 53.0 to 53.9~ms warm TTFT and 10.69 to 11.00~ms TPOT.
 % 对比 Qwen3.5-27B 上的 Linux 服务引擎，\sys{} 最佳智能体解码 TPOT 达 9.86~ms（较标准前缀缓存 SGLang MTP 的 18.21~ms 快 1.85 倍，p99 前缀缓存命中 20,480 token），并在全部 18 个速率扫描点以 53.0 至 53.9~ms 热窗 TTFT 与 10.69 至 11.00~ms TPOT 实现 100\% SLO 达成率。
 On the oversubscribed GLM-4.7-Flash MoE model, resident VRAM expert caching, shared quantization reuse, and 2~MiB first touch mappings deliver 11.97~ms median agent TPOT, outperforming llama.cpp at 106.76~ms by 8.9$\times$, and sustain 11.31~ms median TPOT with 11.56~ms p99 across four concurrent ShareGPT clients.

@@ -112,8 +112,8 @@ A \textbf{Model Image} is an immutable bundle carrying operator kernels verified
 % \textbf{Model Image} 是携带安装期校验算子内核、计算图配方、权重布局与分词元数据的不可变包，因此部署新模型家族仅需声明式数据。
 A \textbf{Model Instance} represents a live instantiation of an Image whose active memory placement, resident programs, and worker assignments adapt dynamically to load, supporting fast parking and waking.
 % \textbf{Model Instance} 表示 Image 的活体实例，其活跃内存放置、常驻程序与工作核分配随负载动态调整，支持快速停放与唤醒。
-A \textbf{Request} serves as the unit of admission, token budget scheduling, and KV ownership, unifying prefill, decode, prefix reuse, and speculative decoding under a single progress rule that tracks computed tokens catching up to the speculative frontier.
-% \textbf{Request} 是准入、token 预算调度与 KV 所有权的单位，以“已计算 token 追赶投机前沿”的统一进度规则统筹预填充、解码、前缀复用与投机解码。
+A \textbf{Request} or training \textbf{Job} serves as the unit of work and object leasing, where a Request unifies prefill, decode, prefix reuse, and speculative decoding under one progress frontier and a Job leases weights, Adam optimizer moments, and update lived gradient scratch objects across forward, backward, and optimizer Steps.
+% \textbf{Request} 与训练 \textbf{Job} 共同构成工作与对象租约单位：Request 在统一进度前沿下统筹预填充、解码、前缀复用与投机解码，而 Job 则跨前向、反向与优化器 Step 租用权重、Adam 优化器动量与更新期梯度暂存对象。
 A \textbf{Model Object} represents a typed memory unit, such as a tensor, KV block, prefix snapshot, MoE expert slab, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe block extents.
 % \textbf{Model Object} 表示带类型的内存单元（如张量、KV 块、前缀快照、MoE 专家分片或程序缓冲区），在显存、主机内存与 NVMe 块区间中拥有显式物理位置。
 Finally, a \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.

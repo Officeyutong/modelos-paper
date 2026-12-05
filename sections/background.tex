@@ -27,10 +27,10 @@ Sparse MoE models such as GLM-4.7-Flash route each token through a small subset 
 % GLM-4.7-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集。
 Because total expert weights often exceed the VRAM capacity of a single GPU, such as 32~GiB on consumer hardware, MoE servers store cold experts in host RAM or NVMe storage and either transfer active experts into VRAM or evaluate cold experts on CPU cores.
 % 由于全部专家权重常超出单张 GPU 的显存容量（例如消费级硬件上的 32~GiB），MoE 服务会将冷专家存放在主机内存或 NVMe 存储中，再将活跃专家迁入显存或在 CPU 核上执行冷专家计算。
-Across all three families, runtime state decomposes into five typed memory objects, namely immutable weights, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, and activation scratch buffers.
-% 在全部三类架构中，运行时状态均可清晰分解为五类带类型的内存对象：不可变权重、KV 缓存块、可复用提示前缀快照、MoE 专家分片与激活暂存缓冲区。
-\sys{} maps these five object types directly onto OS managed memory tiers.
-% \sys{} 将这五类对象直接映射到操作系统管理的内存层级上。
+Across inference and fine tuning, runtime state decomposes into typed memory objects, namely weights and trainable adapters, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, optimizer moments, step lived gradients, and activation scratch buffers.
+% 横跨推理与微调训练，运行时状态可清晰分解为带类型的内存对象：权重与可训练适配器、KV 缓存块、可复用提示前缀快照、MoE 专家分片、优化器动量、步生命周期梯度与激活暂存缓冲区。
+\sys{} maps all of these typed objects directly onto OS managed memory tiers.
+% \sys{} 将这些类型化对象全部直接映射到操作系统管理的内存层级上。
 
 \subsection{GPU Execution and Memory Hardware}
 % GPU 执行与内存硬件

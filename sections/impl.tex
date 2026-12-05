@@ -40,8 +40,8 @@ For sparse MoE steps executing cold experts on CPU cores, worker threads quantiz
 % 针对在 CPU 核上执行冷专家的稀疏 MoE 步骤，工作线程将输入隐状态一次性量化至该层全部路由专家复用的共享激活缓冲区，消除了逐专家重复转换开销。
 Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} binary interface and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
 % 可插拔 Step 策略针对窄二进制接口 \texttt{os/policy-abi} 编译，输出按层排列的紧凑目标表并由内核基座机制直接执行。
-Standalone policy crates build independently against \texttt{os/policy-abi}, allowing new scheduling or tiering policies to link and swap cleanly over the identical kernel substrate.
-% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，使新的调度或分层策略得以在同一内核基座之上干净链接与替换。
+Standalone policy crates build independently against \texttt{os/policy-abi}, while training updates in \texttt{os/engine/training.rs} pin weight, first and second Adam moment, and private gradient objects through the identical \texttt{Step} and \texttt{BoundProgram} device submission interface used for serving.
+% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，同时 \texttt{os/engine/training.rs} 中的训练更新通过与推理服务完全相同的 \texttt{Step} 与 \texttt{BoundProgram} 设备提交接口锁定权重、一二阶 Adam 动量与私有梯度对象。
 
 \subsection{Model Family Integration and Code Footprint}
 % 模型家族集成与代码规模

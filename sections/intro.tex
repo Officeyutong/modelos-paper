@@ -2,17 +2,17 @@
 % 引言
 \label{sec:intro}
 
-Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs), including models whose parameters exceed one GPU's video random access memory (VRAM).
-% 现代 AI 数据中心将整台 GPU 服务器专用于服务大语言模型（LLM），其中包括总参数超出单卡显存（VRAM）的模型。
-Because request arrivals across models are bursty and skewed, a dedicated serving host must continuously load, park, wake, and multiplex gigabyte scale models while meeting strict targets for time to first token (TTFT) and time per output token (TPOT).
-% 由于跨模型的请求到达具有突发性和偏斜性，专用服务主机必须持续加载、停放、唤醒并复用数十 GB 级模型，同时满足严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标。
+Modern AI datacenters dedicate entire GPU servers to serving and training large language models (LLMs), including models whose parameters and working state exceed one GPU's video random access memory (VRAM).
+% 现代 AI 数据中心将整台 GPU 服务器专用于大语言模型（LLM）的服务与训练，其中包括参数与工作状态超出单卡显存（VRAM）的模型。
+Because arrivals and workloads across models are bursty and skewed, a dedicated AI host must execute low latency inference steps and training updates while continuously loading, parking, waking, and multiplexing gigabyte scale models under strict targets for time to first token (TTFT) and time per output token (TPOT).
+% 由于跨模型的请求到达与训练负载具有突发性和偏斜性，专用 AI 主机必须高效执行低延迟推理步与训练更新，同时在严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标下持续加载、停放、唤醒并复用数十 GB 级模型。
 
-Yet existing serving stacks pay tens to hundreds of seconds for model lifecycle transitions and struggle to share one GPU cleanly across models.
-% 然而，现有服务栈在模型生命周期切换上仍耗时数十至数百秒，且难以在多模型间干净地共享单卡。
-On an RTX~5090 host, cold starting Qwen3-0.6B takes 28.54~s via Checkpoint/Restore In Userspace (CRIU)~\cite{criu} and 58.67~s in SGLang~\cite{zheng2024sglang}, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, and bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
-% 在 RTX~5090 主机上，冷启动 Qwen3-0.6B 在用户态检查点恢复（CRIU）中需要 28.54~s、在 SGLang 中需要 58.67~s，冷启动 Qwen3.5-27B 在 llama.cpp 中需要 36.24~s、在 vLLM 中需要 678.48~s，而为 GLM-4.7-Flash 拉起 Strata 需要 31.08~s 才能就绪。
-Holding idle models resident locks gigabytes of VRAM inside private process pools, whereas tearing them down triggers multi second startup stalls upon the next burst, trapping clusters between idle capacity and service level objective (SLO) violations.
-% 保持空闲模型驻留会把数 GiB 显存锁在私有进程池内，而销毁进程又会在下一次请求突发时招致数十秒启动停顿，使集群陷于算力闲置与服务等级目标（SLO）违约的两难。
+Yet existing serving stacks pay a steep tax across steady state latency, usable GPU memory, multi model sharing, and lifecycle transitions.
+% 然而，现有服务栈在稳态延迟、可用显存、多模型共享与生命周期切换四个维度均付出了高昂代价。
+On an RTX~5090 host, kernel crossings and driver indirection add milliseconds to short requests and tens of thousands of interrupts to long turns, while per process CUDA contexts, user space allocators, and page cache copies consume over 2.5~GiB of VRAM and cap Qwen3.5-27B context length at 15,760 tokens in SGLang~\cite{zheng2024sglang}.
+% 在 RTX~5090 主机上，内核穿越与驱动间接层为短请求增加数毫秒开销并在长对话中触发数万次中断，而每进程 CUDA 上下文、用户态分配器与页缓存副本吞噬超过 2.5~GiB 显存，将 SGLang 中 Qwen3.5-27B 的上下文上限卡在 15,760 token。
+Meanwhile, cold starting Qwen3-0.6B takes 28.54~s via Checkpoint/Restore In Userspace (CRIU)~\cite{criu} and 58.67~s in SGLang, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, and bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to ready, trapping multi model clusters between locked idle VRAM and frequent service level objective (SLO) violations.
+% 与此同时，冷启动 Qwen3-0.6B 在用户态检查点恢复（CRIU）中需 28.54~s、在 SGLang 中需 58.67~s，冷启动 Qwen3.5-27B 在 llama.cpp 中需 36.24~s、在 vLLM 中需 678.48~s，为 GLM-4.7-Flash 拉起 Strata 需 31.08~s 才能就绪，使多模型集群陷于锁死空闲显存与频繁服务等级目标（SLO）违约的两难。
 
 The root cause is structural because general purpose OS abstractions such as processes, anonymous pages, files, sockets, and closed GPU drivers were built to isolate arbitrary programs rather than run models.
 % 根源在于结构性错配，进程、匿名页、文件、套接字与封闭 GPU 驱动等通用操作系统抽象本为隔离任意程序而建，而非为运行模型而设计。
@@ -20,8 +20,8 @@ This boundary splits resource management across two mutually blind layers.
 % 这一边界将资源管理割裂在两个彼此盲目的层级之间。
 The OS and closed GPU driver control physical memory, GPU page tables, page faults, access counters, copy engines, and storage queues, yet understand nothing about model semantics, making kernel policies blind.
 % 操作系统与封闭 GPU 驱动掌控着物理内存、GPU 页表、页故障、访问计数器、拷贝引擎与存储队列，却对模型语义一无所知，使内核策略完全盲目。
-User space engines understand tensors, key value (KV) blocks, prefix trees, and routed MoE experts, yet lack direct hardware control and submit work through process scoped CUDA contexts and static graphs pinned to virtual addresses.
-% 用户态引擎理解张量、键值（KV）块、前缀树与路由 MoE 专家，却拿不到直接硬件控制权，只能通过进程级 CUDA 上下文与绑定虚拟地址的静态图提交工作。
+User space frameworks understand tensors, key value (KV) blocks, prefix trees, routed MoE experts, and training gradients, yet lack direct hardware control and submit work through process scoped CUDA contexts and static graphs pinned to virtual addresses.
+% 用户态框架理解张量、键值（KV）块、前缀树、路由 MoE 专家与训练梯度，却拿不到直接硬件控制权，只能通过进程级 CUDA 上下文与绑定虚拟地址的静态图提交工作。
 
 Prior systems optimize parts of this stack while remaining confined to process or POSIX abstractions.
 % 现有系统分别优化了该栈的局部环节，但仍受限于进程或 POSIX 抽象。

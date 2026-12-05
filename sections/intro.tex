@@ -1,0 +1,42 @@
+\section{Introduction}
+\label{sec:intro}
+
+Serving large language models (LLMs) has become a primary datacenter workload, spanning dense, hybrid recurrent-attention, and sparse Mixture-of-Experts (MoE) architectures across multi-tenant, multi-model deployments.
+Despite their scale, today's serving engines---such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Strata~\cite{strata2025}, and ServerlessLLM~\cite{fu2024serverlessllm}---still execute as ordinary user-space processes layered atop Linux, POSIX abstractions, and closed vendor GPU drivers.
+
+This layering fractures resource management into two half-blind control planes.
+The general-purpose operating system controls physical memory, page tables, DMA copy engines, NVMe queues, and network rings, yet sees only anonymous virtual memory pages, opaque file descriptors, and threads.
+Conversely, the user-space serving engine knows every tensor, KV-cache block, prefix tree node, and dynamically routed MoE expert, yet has no direct control over physical placement, GPU page tables, copy-engine runlists, or device doorbells.
+To bridge this gap, user-space engines rebuild private allocators, schedulers, memory tiers, pinned staging buffers, and static CUDA graph caches inside each process---while still paying for the general-purpose stack underneath.
+As a result, cold-starting a 27B model on vLLM takes over 678~s, activating a sparse MoE server takes over 31~s, and coordinating memory across co-located models stalls at process boundaries.
+
+\paragraph{Key insight: the user/kernel boundary can go.}
+The traditional boundary between user mode and kernel mode exists to isolate arbitrary, untrusted machine code.
+A large model workload is fundamentally different: execution is defined by a compute graph over a fixed set of compiled operators, while weights, KV states, and prompts are passive data.
+The model \emph{Image} that carries the compute graph and operator kernels is verified once upon installation.
+Even corrupted or adversarial weights can only alter numerical outputs produced by those fixed operators; they cannot corrupt kernel control flow or memory safety.
+Consequently, the workload does not need hardware privilege isolation per process, and tearing down the user/kernel boundary lets a single runtime hold \emph{both} full model semantics and direct hardware control.
+
+\paragraph{Policy and mechanism separation, realized.}
+When the OS itself understands model objects and owns every device, serving policies become simultaneously \emph{simpler} and \emph{more powerful} than those inside Linux-based LLM servers.
+In user-space servers, policy is entangled with workarounds for missing OS control---for example, Strata exposes 760 environment flags across five tiering files alongside kernel-patching and graph-LRU logic, while SGLang maintains nine \texttt{ForwardMode} variants with fixed scheduler enums.
+In \sys{}, mechanisms live in the kernel and consume tables; policies are pure functions run between execution Steps that inspect global hardware and workload state and write updated tables.
+This single change yields three structural advantages:
+\begin{enumerate}
+  \item \textbf{Global scope (RQ1):} One kernel manages all models, requests, and tiers under a single VRAM budget, enabling deadline-aware admission and dynamic park/wake across co-located models without cross-process barriers.
+  \item \textbf{Cheaper decisions (RQ2):} Direct physical layout, canonical relocatable GPU programs, and polled DMA turn model cold starts, parking, and activation into first-class kernel Steps---dropping 27B cold start to 9.48~s and Flash activation to 104~ms.
+  \item \textbf{OS-only hardware mechanisms (RQ3):} \sys{} directly drives hardware mechanisms inaccessible or opaque to user-space engines---replayable GPU page faults, GPU access counters, 2~MiB GPU large pages, device semaphores, runlist priorities and compute preemption, multiple independent copy engines, polled NVMe queues, and CPU memory-address waits (\texttt{UMWAIT}/\texttt{MWAIT}).
+\end{enumerate}
+
+\paragraph{System and results.}
+We design and implement \sys{} in 68,955 lines of production Rust (4.39~MiB compiled kernel \texttt{.text}), booting directly into ring~0 without Linux running before or beside it.
+A single polling owner core drives the GPU GPFIFO doorbells, CPU worker rings, NVMe queues, and NIC rings---including TCP, HTTP/SSE, and tokenization---with zero runtime interrupts or context switches.
+Crucially, \sys{} is model-agnostic: dense models (Qwen3-0.6B/8B), hybrid GDN-attention models (Qwen3.5-27B NVFP4), sparse MoE models with CPU-GPU expert offloading (GLM-4.7-Flash), and training jobs all run on the same Step engine and canonical Program abstraction.
+
+On real agent and multi-model traces on an RTX~5090 host, our live measurements show:
+\begin{itemize}
+  \item \textbf{Cold start and activation (RQ2):} 9.48~s cold start for 27B (3.82$\times$ faster than llama.cpp, 71.6$\times$ faster than vLLM) and 20.24~s for Flash (2.51$\times$ faster than llama.cpp); 104~ms Flash wake-to-ready (299$\times$ faster than Strata fresh start) and 781~ms 27B activation with 54--57~ms park latency.
+  \item \textbf{Multi-model serving (RQ1):} On 8-model serving (\texttt{rate=0.125}), \sys{} reaches 77.4\% peak SLO attainment and 67.7\% full-window attainment with 6/8 models $\ge$90\% SLO and 673.8~ms median TTFT---outperforming fixed-placement serving (45.2\% SLO, 3,005~ms TTFT) by +22.5--32.2 percentage points and 4.46$\times$ lower TTFT.
+  \item \textbf{OS-only mechanisms (RQ3):} Enabling 2~MiB GPU large pages cuts 27B TTFT by 2.56$\times$ and TPOT by 1.39$\times$; replayable GPU faults cut TTFT by 36.2$\times$ over non-faulted fallback; independent copy-engine overlap cuts combined copy+compute time from 31.97~ms to 20.00~ms.
+  \item \textbf{Single-model floor and OS cost (RQ4/RQ5):} \sys{} sustains 9.86~ms median TPOT on 27B AgentX (1.85$\times$ faster than SGLang MTP without HiCache), 11.97~ms on Flash AgentX (8.9$\times$ faster than llama.cpp), 53.0~ms warm TTFT / 10.81~ms TPOT on W2 27B, and 704~ms TTFT on W2 Flash (1.69$\times$ faster than Strata on the same window), while incurring zero host interrupts. We also candidly report where specialized baselines still lead (e.g., SGLang MTP+HiCache on 27B prefill/MTP and Strata on steady-state Flash decode) and where external baseline measurements remain in progress.
+\end{itemize}

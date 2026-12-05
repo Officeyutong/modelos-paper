@@ -1,0 +1,37 @@
+\section{Motivation: What LLM Serving Pays for the General-Purpose Stack}
+\label{sec:motivation}
+
+To understand why incremental user-space optimizations stall, we examine what today's LLM servers pay for running on Linux and closed GPU drivers, and why building cross-model and tiered-memory abstractions on top of existing OS interfaces hits structural walls.
+
+\subsection{The Tax of General-Purpose Abstractions}
+
+Every major operation in model serving traverses multiple general-purpose layers that were designed for time-shared, mutually untrusted processes rather than graph-structured tensor execution:
+
+\paragraph{Startup and weight loading (M1).}
+Starting a modern serving process requires initializing the CUDA driver context, mapping weight files through VFS and the Linux page cache, staging weights through pinned host buffers, allocating fragmented GPU memory pools, and capturing dozens of shape-specialized CUDA graphs.
+On our RTX~5090 testbed, cold-starting Qwen3.5-27B takes 36.24~s in llama.cpp and 678.48~s in vLLM; cold-starting GLM-4.7-Flash takes 50.71~s in llama.cpp, and bringing up Strata fresh takes 31.08~s to ready (31.82~s to first token).
+Even on a tiny 0.6B model, CRIU checkpoint/restore takes 28.54~s and SGLang takes 58.67~s.
+Pinned host staging and redundant copies alone can consume over 100~s on large models when weights already reside on fast NVMe storage.
+
+\paragraph{Multi-model idle waste and memory fragmentation (M2, M3).}
+Real multi-model deployments exhibit bursty, skewed request arrivals across models.
+Keeping models resident in separate processes locks gigabytes of VRAM in idle private pools; conversely, tearing down a process to reclaim VRAM forces tens of seconds of cold-start penalty when traffic returns.
+Sleep modes (e.g., vLLM Sleep Level~1/2) reduce teardown cost but remain confined inside single-process driver contexts, unable to dynamically share KV blocks, scratch arenas, or expert caches across models under one global budget.
+
+\paragraph{Opaque driver memory management (M4).}
+When models exceed VRAM (such as sparse MoE offloading or long-context KV spilling), user-space engines face an unpalatable choice: either rely on NVIDIA Unified Virtual Memory (UVM), whose page-fault migration policy sits inside the closed driver with no knowledge of layer order or router decisions, or hand-code synchronous staging buffers and manual DMA copies through CUDA streams that serialize against driver launch overhead.
+
+\subsection{Why Building on Top of Linux Is Hard}
+
+A natural question is: \emph{why not extend vLLM, SGLang, or Strata on Linux instead of building a new OS?}
+Every workaround on top of Linux hits four concrete boundaries:
+
+\begin{enumerate}
+  \item \textbf{Closed driver control plane.} CUDA graph updates, conditional nodes, UVM faults, and MPS exist, but GPU page-table layout, 2~MiB physical mapping placement, hardware access counters, replayable fault handlers, and independent copy-engine runlists remain locked behind the vendor driver. A user-space server cannot drive UVM's fault policy with semantic knowledge of which KV block or expert is needed next.
+  \item \textbf{Process lifetime and memory boundaries.} Process-level isolation turns multi-model VRAM sharing into expensive IPC or coarse process stop/restart. Even systems like kvcached~\cite{kvcached} or ServerlessLLM~\cite{fu2024serverlessllm} must work around virtual-memory driver handles and process-scoped CUDA contexts.
+  \item \textbf{Static shape capture.} To avoid per-kernel driver launch overhead, user-space engines capture static CUDA graphs per batch shape, paying high capture latency and graph memory overhead while still breaking whenever dynamic routing, chunked prefill, or speculative decode changes the active shape.
+  \item \textbf{Tangled policy and mechanism.} Because the OS lacks model semantics, serving engines hard-wire policy heuristics directly into driver workarounds. For instance, Strata spreads tiering logic across five files controlled by 760 environment knobs with manual kernel patching and graph LRU caches, and SGLang encodes nine distinct \texttt{ForwardMode} paths with fixed scheduling enums.
+\end{enumerate}
+
+Where user-space solutions \emph{are} effective---for example, SGLang's HiCache radix prefix cache and MTP speculative decoding on a single resident 27B model, or kvcached on two small resident models---we evaluate them directly and report their advantage honestly in \S\ref{sec:eval}.
+Our goal is not to deny user-space optimizations, but to show what becomes possible when the OS itself provides model-native mechanisms.

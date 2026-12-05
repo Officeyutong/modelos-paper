@@ -1,0 +1,130 @@
+\section{Evaluation}
+\label{sec:eval}
+
+We evaluate \sys{} against state-of-the-art Linux-based serving stacks to answer five research questions matching our frozen experimental plan:
+\begin{itemize}
+  \item \textbf{RQ1 (Global scope):} How effectively does one GPU serve many co-located models under SLOs?
+  \item \textbf{RQ2 (Cheaper decisions):} What do cold start, park, and activation cost compared to user-space stacks?
+  \item \textbf{RQ3 (More actions):} What does each OS-only hardware mechanism contribute?
+  \item \textbf{RQ4 (Single-model floor):} How does \sys{} perform on single-model real agent traffic?
+  \item \textbf{RQ5 (OS cost and generality):} What is the runtime overhead (CPU cycles, threads, interrupts, kernel footprint) of \sys{}?
+\end{itemize}
+
+\paragraph{Testbed and methodology.}
+All live measurements are collected on two x86\_64 hosts equipped with NVIDIA GeForce RTX~5090 (32~GiB VRAM) passed through via KVM VFIO with local NVMe storage.
+We evaluate three model families: Qwen3.5-27B (NVFP4 hybrid), GLM-4.7-Flash (sparse MoE), and Qwen3-0.6B/8B (multi-model traces).
+Workloads use real multi-turn agent traces (AgentX \texttt{sample20}/\texttt{sessions20} and 18-point W2 rate/length sweeps) and Azure-derived multi-model arrival traces.
+All baselines (vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Strata~\cite{strata2025}, llama.cpp~\cite{llamacpp}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, ServerlessLLM~\cite{fu2024serverlessllm}) are driven by the exact same compiled HTTP/SSE replay client and timing boundaries.
+Every number reported below comes directly from committed measurement receipts; pending external baselines and 5-sample cold-start repeats are explicitly marked \missing{...}.
+
+\begin{table*}[t]
+\centering
+\caption{Summary of live end-to-end results on RTX~5090 (verified receipts through 2026-12-05 05:00~UTC). ``Best Ref.'' lists the strongest measured same-boundary baseline.}
+\label{tab:headline}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{2.7cm}p{2.0cm}p{2.9cm}p{3.4cm}p{2.5cm}p{2.5cm}@{}}
+\toprule
+\textbf{RQ / Workload} & \textbf{Metric} & \textbf{\sys{}} & \textbf{Strongest Measured Baseline} & \textbf{Speedup / Delta} & \textbf{Notes / Pending} \\
+\midrule
+RQ2: 27B Cold Start ($n{=}1$) & QEMU$\rightarrow$1st tok & \textbf{9.48~s} (resume 5.81~s) & llama.cpp 36.24~s; vLLM 678.48~s & \textbf{3.82$\times$} / \textbf{71.6$\times$} & \missing{SGLang, CRIU, sllm; $n{=}5$} \\
+RQ2: Flash Cold Start ($n{=}1$) & QEMU$\rightarrow$1st tok & \textbf{20.24~s} (resume 16.51~s) & llama.cpp 50.71~s & \textbf{2.51$\times$} & \missing{Strata, SGLang, sllm; $n{=}5$} \\
+RQ2: Flash Activation ($n{=}1$) & Wake$\rightarrow$Ready / Park & \textbf{104~ms} / \textbf{54~ms} & Strata fresh 31.08~s & \textbf{299$\times$} & First sub-110~ms MoE wake \\
+RQ2: 27B Activation ($n{=}1$) & Ready / 1st tok / TTFT & \textbf{781~ms} / 1.06~s / \textbf{190~ms} & \missing{27B vLLM/SGLang/sllm} & 9,898 jobs/hr/GPU & Ref: 0.6B vLLM sleep1 1.62~s \\
+\midrule
+RQ1: 8-Model \texttt{rate=0.125} & SLO / $\ge$90\% / TTFT & \textbf{77.4\%} (peak) / \textbf{67.7\%} (\textbf{6/8}) / \textbf{674~ms} & Fixed-placement 45.2\% (5/8) / 3,005~ms & \textbf{+22.5--32.2~pp}, \textbf{4.46$\times$} TTFT & \missing{6 external RQ1 baselines} \\
+RQ1: 2-Model \texttt{count=2} & SLO Attainment & 16\%--20\% (prior code, $n{=}25$) & kvcached \textbf{100\%}; Aegaeon 0\%; sllm 0\% & Behind kvcached & Pending re-run on deadline scheduler \\
+\midrule
+RQ5/W1: 27B AgentX ($n{=}5$) & TPOT / TTFT p50 & \textbf{9.86~ms} / 6,004~ms & SGLang MTP+HiCache \textbf{4.09~ms / 374~ms}; no-HiCache 18.21~ms & \textbf{1.85$\times$} vs no-HiCache; 0.41$\times$ vs HiCache & Prefix hit $p99{=}20,480$; \missing{vLLM, Linux} \\
+RQ5/W1: Flash AgentX ($n{=}5$) & TPOT p50 / p99 & \textbf{11.97~ms} / 13.50~ms & Strata \textbf{6.83~ms} (RQ5) / 10.09~ms (W1); llama.cpp 106.76~ms & \textbf{8.9$\times$} vs llama.cpp; 0.57$\times$ vs Strata & 2/5 complete; 3 timeouts under fix \\
+RQ4: W2 27B (18 pts, $n{=}1$) & SLO / Warm TTFT / TPOT & \textbf{100\%} / \textbf{53.0~ms} / \textbf{10.81~ms} & \missing{W2 27B SGLang/vLLM} & All 18/18 at 100\% SLO & 23\% TPOT reduction overnight \\
+RQ4: W2 Flash (\texttt{out2x-0.125}) & SLO / TTFT / TPOT & \textbf{100\%} / \textbf{704~ms} / 11.84~ms & Strata 100\% / 1,190~ms / \textbf{6.27~ms} & \textbf{1.69$\times$ lower TTFT} & Warm W2 sweep re-run pending \\
+\midrule
+RQ3: 2~MiB Pages / Faults & 27B TTFT (TPOT) & \textbf{245~ms} (\textbf{12.75~ms}) & Off: 625~ms (17.68~ms) / 8,936~ms & \textbf{2.56$\times$} (\textbf{1.39$\times$}) / \textbf{36.2$\times$} & \missing{MPS, XSched, LithOS} \\
+RQ5: Runtime Cost & Text / Interrupts & \textbf{4.39~MiB} / \textbf{0} & \missing{Linux-image comparator} & 68,955 Rust LoC, 8--20 ctx & Zero interrupts across all runs \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{RQ2: Cold Start and Activation Latency}
+
+Figure~\ref{fig:rq2} compares cold start (QEMU process launch to first HTTP/SSE token on a 128/1 prompt) and model park/wake transitions.
+
+\paragraph{Cold start.}
+Because \sys{} boots directly into a 4.39~MiB ring-0 image, reads weights over polled NVMe queues into OS-owned physical memory without pinned staging copies, and patches pre-built canonical Programs rather than capturing CUDA graphs, Qwen3.5-27B cold start completes in \textbf{9.48~s} (guest resume to first token: \textbf{5.81~s})---reproducibly under 10~s across multiple commits (9.48--9.84~s).
+This is \textbf{3.82$\times$} faster than llama.cpp (36.24~s) and \textbf{71.6$\times$} faster than vLLM (678.48~s).
+For GLM-4.7-Flash, \sys{} cold-starts in \textbf{20.24~s} (guest resume 16.51~s), \textbf{2.51$\times$} faster than llama.cpp (50.71~s).
+Completing 5-sample fresh-guest repeats and SGLang/CRIU/ServerlessLLM comparators is in progress (\missing{RQ2 cold baselines}).
+
+\paragraph{Park and activation.}
+Retaining compiled Program templates and relocation layouts across park/wake cycles turns activation into a pure DMA-and-mapping Step.
+Parking either 27B or Flash takes only \textbf{54--57~ms} (with 0.0~ms fence stall and 1.5--20.6~ms page-table teardown).
+Waking GLM-4.7-Flash back to ready takes \textbf{103.7~ms} (7.3~ms copy, 102.2~ms total wake), \textbf{299$\times$} faster than a fresh Strata startup (31.08~s to ready).
+Waking Qwen3.5-27B takes \textbf{781~ms} to ready (582~ms pipelined weight upload across copy engines) and \textbf{1.06~s} to first token, achieving \textbf{189.6~ms} post-wake TTFT, \textbf{11.60~ms} TPOT, and \textbf{9,898 jobs/hour/GPU} with zero interrupts.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq2_cold_act.pdf}
+\caption{RQ2 cold-start and activation latency on RTX~5090 (log scale). \sys{} cuts 27B cold start to 9.48~s (3.82$\times$ vs.\ llama.cpp, 71.6$\times$ vs.\ vLLM) and Flash wake-to-ready to 104~ms (299$\times$ vs.\ Strata fresh).}
+\label{fig:rq2}
+\end{figure}
+
+\subsection{RQ1: Global Multi-Model Serving}
+
+Figure~\ref{fig:rq1} reports 8-model serving on the Azure-derived trace (\texttt{rq1-rate-0\_125}, full window $n{=}31$).
+Under our earlier non-deadline scheduler (14:00~UTC), \sys{} achieved 36.7\% SLO attainment (4/8 models $\ge$90\%) with 1,437~ms median TTFT and 35.8~ms TPOT.
+Enabling deadline-first token admission (prioritizing urgent token deadlines over static prefill/decode phase preferences) and pipelined wake uploads raised full-window SLO attainment to \textbf{77.4\%} (peak, 5/8 models $\ge$90\%, 735~ms TTFT) and \textbf{67.7\%} in a clean 31/31 completion run with \textbf{6/8 models $\ge$90\% SLO}, \textbf{673.8~ms} median TTFT, and \textbf{15.88~ms} median TPOT (18.91~ms p99).
+Compared against fixed-placement serving on the same trace (45.2\% SLO, 5/8 models $\ge$90\%, 3,005~ms TTFT), \sys{} improves SLO attainment by \textbf{+22.5--32.2 percentage points} and lowers median TTFT by \textbf{4.46$\times$}.
+
+\paragraph{Remaining RQ1 gaps.}
+On the earlier 2-model trace (\texttt{rq1-count-2}), kvcached~\cite{kvcached} achieves 100\% SLO ($n{=}600$) while Aegaeon and ServerlessLLM record 0\%; our prior measurement on older pre-deadline code recorded 16\%--20\% ($n{=}25$) and awaits re-measurement on the new scheduler.
+On large multi-model co-location (\texttt{rq1-large-count-2} and \texttt{count-6} mixing 27B and Flash), initial runs show memory thrashing when 6 large models contend for 32~GiB VRAM (2/30 completed), which is under active optimization alongside collection of the remaining external RQ1 baselines (\missing{RQ1 MPS, sleep1/2, kvcached-count-8}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq1_slo.pdf}
+\caption{RQ1 8-model co-located serving (\texttt{rate=0.125}, $n{=}31$). Deadline-ordered admission and pipelined wake uploads raise SLO attainment to 67.7\%--77.4\% (up to 6/8 models $\ge$90\%) and cut median TTFT 4.46$\times$ below fixed placement.}
+\label{fig:rq1}
+\end{figure}
+
+\subsection{RQ3: Contribution of OS-Only Hardware Mechanisms}
+
+Figure~\ref{fig:rq3} isolates individual OS-only hardware mechanisms on Qwen3.5-27B by toggling each mechanism off in controlled ablations:
+\begin{itemize}
+  \item \textbf{2~MiB GPU large pages:} Disabling 2~MiB pages increases 27B TTFT from 244.6~ms to 625.2~ms (\textbf{2.56$\times$} slowdown) and TPOT from 12.75~ms to 17.68~ms (\textbf{1.39$\times$} slowdown) due to GPU TLB misses across 14~GiB of weights and KV blocks.
+  \item \textbf{Replayable GPU page faults:} Running with demand-faulted KV placement cuts TTFT from 8,936.2~ms to 247.0~ms (\textbf{36.2$\times$}) while keeping TPOT flat (12.77 vs.\ 12.95~ms).
+  \item \textbf{Independent copy engines:} Microbenchmarking concurrent copy-engine DMA alongside compute reduces combined execution time from 31.97~ms serialized to \textbf{20.00~ms} overlapped (1.60$\times$); on single-request 27B where weights fit in VRAM, single-request TPOT is unchanged (12.85 vs.\ 12.82~ms), confirming copy engines primarily benefit activation and offloading.
+  \item \textbf{GPU access counters:} Single-request 27B overhead is negligible (12.75 vs.\ 12.83~ms), providing essentially free hot/cold telemetry for multi-model and long-context eviction.
+\end{itemize}
+External system controls (MPS priority, Resident timeslice, XSched, LithOS) remain pending (\missing{RQ3 external controls}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig_rq3_ablation.pdf}
+\caption{RQ3 hardware mechanism ablations on Qwen3.5-27B. Direct ring-0 control of 2~MiB GPU pages and replayable faults yields 2.56$\times$ and 36.2$\times$ TTFT gains.}
+\label{fig:rq3}
+\end{figure}
+
+\subsection{RQ4 \& RQ5: Single-Model Floor and OS Overhead}
+
+Figure~\ref{fig:rq4} compares single-model AgentX decode performance against specialized Linux engines.
+
+\paragraph{Qwen3.5-27B (Hybrid + MTP).}
+On AgentX \texttt{sample20} ($n{=}5$), \sys{} achieves \textbf{9.86~ms} median TPOT (10.45~ms p99), \textbf{1.85$\times$} faster than SGLang MTP without HiCache (18.21~ms) and demonstrating live prefix-cache hits up to 20,480 cached tokens ($p99$).
+On the 18-point W2 sweep, \sys{} achieves \textbf{100\% SLO} across all 18 points with \textbf{53.0~ms} warm TTFT and \textbf{10.81~ms} TPOT.
+However, on long AgentX prompts, \sys{} still trails SGLang MTP+HiCache (4.09~ms TPOT, 374.1~ms TTFT vs.\ our 9.86~ms TPOT and 6,004~ms TTFT, with 4/5 requests completing within the window); closing the remaining 27B prefill and prefix-hit gap is our top active optimization target.
+
+\paragraph{GLM-4.7-Flash (Sparse MoE).}
+By keeping resident expert outputs in VRAM, reusing shared FFN quantization across windows, and preserving 2~MiB first-touch mappings, \sys{} reduces Flash AgentX TPOT to \textbf{11.97~ms} median (13.50~ms p99)---\textbf{8.9$\times$} faster than llama.cpp (106.76~ms) and within \textbf{1.75$\times$} of Strata's specialized C++ engine (6.83~ms on RQ5; 10.09~ms on W1).
+On the W2 \texttt{out2x-rate-0.125} point, \sys{} achieves \textbf{704.3~ms} TTFT and 100\% SLO, \textbf{1.69$\times$} faster than Strata on the same point (1,190.0~ms), while warm W2 windows and full 5/5 AgentX completion remain under active tuning.
+
+\paragraph{OS cost (RQ5).}
+Across 27B, Flash, and 8-model serving, \sys{} compiles to \textbf{4.39~MiB} of kernel text (68,955 lines of Rust), uses 8--20 permanent polled execution contexts with \textbf{0 interrupts}, and records hardware CPU cycles directly per run ($1.01\times 10^{10}$ cycles for 27B activation, $1.45\times 10^{11}$ for 8-model RQ1).
+Direct comparison against the Linux-hosted same-image comparator is pending (\missing{RQ5 Linux comparator}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rq4_rq5_perf.pdf}
+\caption{RQ4/RQ5 single-model AgentX decode TPOT ($n{=}5$). \sys{} reaches 9.86~ms on 27B (1.85$\times$ faster than SGLang without HiCache) and 11.97~ms on Flash (8.9$\times$ faster than llama.cpp), while trailing SGLang MTP+HiCache and Strata.}
+\label{fig:rq4}
+\end{figure}

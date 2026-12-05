@@ -1,62 +1,40 @@
 \documentclass[letterpaper,twocolumn,10pt]{article}
 \usepackage{usenix-2020-09}
-\usepackage{graphicx}
-\usepackage{booktabs}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor,multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,shapes.geometric,backgrounds}
+\usepackage[font=small,skip=3pt]{caption}
+\usepackage{subcaption}
+
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
+\hypersetup{hidelinks,pdfauthor={},pdftitle={}}
+\pagestyle{plain}
+
+\newcommand{\sys}{ModelOS}
+\newcommand{\missing}[1]{\textcolor{red!70!black}{\textsf{[PENDING: #1]}}}
+\newcommand{\eg}{e.g.,}
+\newcommand{\ie}{i.e.,}
+\newcommand{\etal}{et al.}
+
+\title{\Large \bf \sys{}: Tearing Down the General-Purpose OS Boundary\\for Large Model Serving}
+\author{Paper \#XXX}
+\date{}
 
 \begin{document}
-
-\date{}
-\title{\Large \bf ModelOS}
-\author{Paper \#XXX}  % OSDI '27 submissions are anonymous
-
 \maketitle
 
-\begin{abstract}
-\end{abstract}
+\input{sections/abstract}
+\input{sections/intro}
+\input{sections/motivation}
+\input{sections/boundary}
+\input{sections/design}
+\input{sections/impl}
+\input{sections/eval}
+\input{sections/related}
+\input{sections/conclusion}
 
-\section{Introduction}
-\label{sec:intro}
-
-\section{What LLM Serving Pays for the General-Purpose Stack}
-\label{sec:problem}
-
-\section{Why the Boundary Can Go}
-\label{sec:boundary}
-
-\section{Why Adding Abstractions on Top Is Hard}
-\label{sec:ontop}
-
-\section{Design}
-\label{sec:design}
-
-\section{Implementation}
-\label{sec:impl}
-
-\section{Evaluation}
-\label{sec:eval}
-
-\subsection{How Many Models Does One GPU Serve at the SLO?}
-\label{sec:eval:rq1}
-
-\subsection{What Does a Decision Cost?}
-\label{sec:eval:rq2}
-
-\subsection{What Does Each OS-Only Mechanism Give?}
-\label{sec:eval:rq3}
-
-\subsection{The Single-Model Floor on Real Traffic}
-\label{sec:eval:rq4}
-
-\subsection{What the OS Costs}
-\label{sec:eval:rq5}
-
-\section{Related Work}
-\label{sec:related}
-
-\section{Conclusion}
-\label{sec:conclusion}
-
-% \bibliographystyle{plain}
-% \bibliography{refs}
-
+\bibliographystyle{plain}
+\bibliography{refs}
 \end{document}

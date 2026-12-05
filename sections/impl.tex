@@ -1,0 +1,28 @@
+\section{Implementation}
+\label{sec:impl}
+
+\sys{} is implemented as a standalone ring-0 kernel in \textbf{68,955 lines of production Rust} (compiled kernel \texttt{.text} size: \textbf{4.39~MiB}, measured across live device builds at 4,358,264--4,392,440 bytes).
+No Linux kernel runs before or beside \sys{} during serving: only minimal early-boot x86 initialization (boot header, decompressor, E820/ACPI discovery, and AP core startup) is retained at boot, after which the Rust owner loop assumes full control of the machine.
+
+\paragraph{Single-loop runtime and zero interrupts.}
+The owner core executes a continuous polling loop over:
+(1) the NIC receive/transmit rings, running a lightweight in-kernel TCP and HTTP/SSE server plus request tokenization;
+(2) NVMe block-extent queues for weight and prefix I/O without syscalls or host page caches;
+(3) GPU GPFIFO channels, hardware completion words, replayable fault buffers, and access-counter notification buffers; and
+(4) lock-free descriptor rings dispatching CPU expert and auxiliary kernels to worker cores.
+Across all steady-state and multi-model experiments (\S\ref{sec:eval}), \sys{} records \textbf{0 delivered interrupts} between HTTP snapshots.
+When no work is pending, cores sleep on completion addresses via \texttt{UMWAIT}/\texttt{MWAIT}.
+
+\paragraph{GPU bring-up and direct hardware control.}
+GPU hardware initialization is captured once and replayed cleanly at boot, handing \sys{} direct control over GPU page tables (supporting 2~MiB large pages), compute channels, independent copy-engine channels, hardware semaphores, and GPFIFO doorbells.
+At runtime, \sys{} never calls \texttt{libcuda} or the vendor user-space driver; GSP firmware is contacted only where hardware protocol requires it.
+Both graph-composed and capture-imported Programs compile into the same relocatable \texttt{ProgramTemplate} format indexed by geometry key, enabling fast in-place patching across varying batch shapes and park/wake cycles.
+
+\paragraph{Model generality and adaptation cost.}
+Because scheduling, memory tiering, prefix caching, activation, and hardware submission live in the model-agnostic OS core, supporting diverse model families requires only declarative Image recipes and compact vocabulary bindings:
+\begin{itemize}
+  \item \textbf{Dense Transformer:} Qwen3-0.6B and Qwen3-8B (used in multi-model RQ1 capacity experiments).
+  \item \textbf{Hybrid Recurrent-Attention:} Qwen3.5-27B NVFP4 combining Gated DeltaNet (GDN) linear recurrence, full attention, and Multi-Token Prediction (MTP) speculative decoding.
+  \item \textbf{Sparse MoE with Tiered Offloading:} GLM-4.7-Flash (512 routed experts + shared FFN + MTP) whose full weights exceed 32~GiB VRAM and rely on resident-expert VRAM caching, FFN quantization reuse, async copy-engine staging, and CPU worker execution.
+\end{itemize}
+All models share the same owner loop, Step tickets, and global VRAM allocator.

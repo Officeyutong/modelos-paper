@@ -1,1 +1,132 @@
-% References for the ModelOS paper.
+@inproceedings{kwon2023vllm,
+  title={Efficient Memory Management for Large Language Model Serving with PagedAttention},
+  author={Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph and Zhang, Hao and Stoica, Ion},
+  booktitle={Proceedings of the 29th Symposium on Operating Systems Principles (SOSP)},
+  year={2023}
+}
+
+@inproceedings{zheng2024sglang,
+  title={{SGLang}: Efficient Execution of Structured Language Model Programs},
+  author={Zheng, Lianmin and Yin, Liangsheng and Xie, Zhiqiang and Sun, Chuyue and Huang, Jeff and Yu, Cody Hao and Cao, Shiyi and Kozyrakis, Christos and Stoica, Ion and Gonzalez, Joseph E. and Barrett, Clark and Sheng, Ying},
+  booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+  year={2024}
+}
+
+@inproceedings{fu2024serverlessllm,
+  title={{ServerlessLLM}: Low-Latency Serverless Inference for Large Language Models},
+  author={Fu, Yao and Xue, Leyang and Huang, Yeqi and Brabete, Andrei-Octavian and Ustiugov, Dmitrii and Patel, Yuvraj and Mai, Luo},
+  booktitle={Proceedings of the 18th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2024}
+}
+
+@inproceedings{yu2022orca,
+  title={Orca: A Distributed Serving System for Transformer-Based Generative Models},
+  author={Yu, Gyeong-In and Jeong, Joo Seong and Kim, Geon-Woo and Kim, Soojeong and Chun, Byung-Gon},
+  booktitle={Proceedings of the 16th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2022}
+}
+
+@inproceedings{agrawal2024sarathi,
+  title={Taming Throughput-Latency Tradeoff in {LLM} Inference with {Sarathi-Serve}},
+  author={Agrawal, Amey and Kedia, Nitin and Panwar, Ashish and Mohan, Jayashree and Kwatra, Nipun and Gulavani, Bhargav and Tumanov, Alexey and Ramjee, Ramachandran},
+  booktitle={Proceedings of the 18th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2024}
+}
+
+@inproceedings{zhong2024distserve,
+  title={{DistServe}: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving},
+  author={Zhong, Yinmin and Liu, Shengyu and Chen, Junda and Hu, Jianbo and Zhu, Yibo and Liu, Xuanzhe and Jin, Xin and Zhang, Hao},
+  booktitle={Proceedings of the 18th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2024}
+}
+
+@inproceedings{engler1995exokernel,
+  title={Exokernel: An Operating System Architecture for Application-Level Resource Management},
+  author={Engler, Dawson R. and Kaashoek, M. Frans and O'Toole Jr., James},
+  booktitle={Proceedings of the 15th ACM Symposium on Operating Systems Principles (SOSP)},
+  year={1995}
+}
+
+@inproceedings{madhavapeddy2013unikernels,
+  title={Unikernels: Library Operating Systems for the Cloud},
+  author={Madhavapeddy, Anil and Mortier, Richard and Rotsos, Charalampos and Scott, David and Singh, Balraj and Gazagnaire, Thomas and Smith, Steven and Hand, Steven and Crowcroft, Jon},
+  booktitle={Proceedings of the 18th International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  year={2013}
+}
+
+@inproceedings{raza2023ukl,
+  title={Unikernel Linux ({UKL})},
+  author={Raza, Ali and Sohal, Parul and Cadden, James and Appavoo, Jonathan and Krieger, Orran and Richard, Renato Mancuso and Woodman, Larry},
+  booktitle={Proceedings of the 18th European Conference on Computer Systems (EuroSys)},
+  year={2023}
+}
+
+@inproceedings{peter2014arrakis,
+  title={Arrakis: The Operating System is the Control Plane},
+  author={Peter, Simon and Li, Jialin and Zhang, Irene and Ports, Dan R. K. and Woos, Doug and Krishnamurthy, Arvind and Anderson, Thomas and Roscoe, Timothy},
+  booktitle={Proceedings of the 11th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2014}
+}
+
+@inproceedings{belay2014ix,
+  title={{IX}: A Protected Dataplane Operating System for High Throughput and Low Latency},
+  author={Belay, Adam and Prekas, George and Klimovic, Ana and Grossman, Samuel and Kozyrakis, Christos and Bugnion, Edouard},
+  booktitle={Proceedings of the 11th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2014}
+}
+
+@inproceedings{zhang2021demikernel,
+  title={The {Demikernel} Datapath {OS} Architecture for Microsecond-Scale Datacenter Systems},
+  author={Zhang, Irene and Raybuck, Amanda and Patel, Pratyush and Olynyk, Kirk and Nelson, Jacob and Leija, Omar S. Navarro and Martinez, Ashlie and Liu, Jing and Simpson, Anna Kornfeld and Jayakar, Sujay and Penna, Pedro Henrique and Demoulin, Max and Choudhury, Piali and Badam, Anirudh},
+  booktitle={Proceedings of the 28th ACM Symposium on Operating Systems Principles (SOSP)},
+  year={2021}
+}
+
+@inproceedings{ousters2019shenango,
+  title={Shenango: Achieving High {CPU} Efficiency for Latency-sensitive Datacenter Workloads},
+  author={Ousterhout, Amy and Fried, Joshua and Behrens, Jonathan and Belay, Adam and Balakrishnan, Hari},
+  booktitle={Proceedings of the 16th USENIX Symposium on Networked Systems Design and Implementation (NSDI)},
+  year={2019}
+}
+
+@inproceedings{fried2020caladan,
+  title={Caladan: Mitigating Interference at Microsecond Timescales},
+  author={Fried, Joshua and Ruan, Zhenyuan and Ousterhout, Amy and Belay, Adam},
+  booktitle={Proceedings of the 14th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year={2020}
+}
+
+@misc{llamacpp,
+  title={{llama.cpp}: {LLM} Inference in {C/C++}},
+  author={Gerganov, Georgi and contributors},
+  howpublished={\url{https://github.com/ggml-org/llama.cpp}},
+  year={2024}
+}
+
+@misc{criu,
+  title={{CRIU}: Checkpoint/Restore In Userspace},
+  author={{CRIU Contributors}},
+  howpublished={\url{https://criu.org}},
+  year={2024}
+}
+
+@misc{kvcached,
+  title={{kvcached}: Virtual Memory-Based {KV} Cache Management for Multi-Model {LLM} Serving},
+  author={{kvcached Contributors}},
+  howpublished={Open-source system},
+  year={2025}
+}
+
+@misc{strata2025,
+  title={{Strata}: Tiered {MoE} Serving with Dynamic Expert Offloading},
+  author={{Strata Contributors}},
+  howpublished={Open-source system},
+  year={2025}
+}
+
+@misc{aegaeon2025,
+  title={{Aegaeon}: Multi-Model Serving for Large Language Models},
+  author={{Aegaeon Contributors}},
+  howpublished={Systems benchmark baseline},
+  year={2025}
+}

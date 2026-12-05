@@ -1,0 +1,59 @@
+\section{Why the Boundary Can Go: Semantics Meets Control}
+\label{sec:boundary}
+
+\subsection{Eliminating the User/Kernel Boundary Safely}
+
+The privilege boundary between user space and kernel space protects the OS from arbitrary, untrusted instructions.
+Large model serving does not execute arbitrary programs per request.
+A serving workload consists of a compute graph over a small, fixed vocabulary of compiled GPU and CPU operators; weights, activations, KV blocks, and user prompts are strictly data.
+In \sys{}, an \emph{Image} bundling the compute graph and compiled operator kernels is audited and installed once.
+Once installed, even corrupted or adversarial model weights or user prompts only change the floating-point values computed by those fixed operators---affecting output quality without any ability to forge pointers, corrupt page tables, or compromise kernel invariants.
+Therefore, running model execution directly in ring~0 sacrifices no control-flow safety for the serving host while completely removing system calls, address-space switches, driver marshaling, and duplicate resource managers.
+
+\subsection{Policy vs.\ Mechanism: \sys{} vs.\ Linux LLM Servers}
+
+A key architectural question is how \sys{}'s policies compare to those of Linux-based LLM servers such as vLLM, SGLang, and Strata.
+Both \sys{} and Linux LLM servers possess full model semantics.
+The decisive difference is not semantics alone, but \textbf{semantics combined with hardware control}:
+\begin{itemize}
+  \item A \textbf{traditional OS} has hardware control, but lacks model semantics---so its policies are blind.
+  \item A \textbf{Linux LLM server} has model semantics, but lacks hardware control---so its policies are restricted to what static CUDA graphs, driver-managed memory, and process boundaries permit.
+  \item \textbf{\sys{}} has \emph{both}, realizing classic OS separation of policy and mechanism for model serving.
+\end{itemize}
+
+In \sys{}, a policy is a pure function invoked by the owner core between execution Steps.
+It observes global hardware and workload facts (queue depths, deadlines, VRAM pressure, hardware access counters, router outputs) and writes compact decision tables (admission counts, row budgets, tier placements, park/wake targets).
+Kernel mechanisms strictly execute those tables.
+Consequently, \sys{} policies are simultaneously \textbf{simpler} (stateless table-writing functions instead of hundreds of intertwined flags and driver workarounds) and \textbf{stronger}: they execute over a \emph{global} multi-model scope, with \emph{cheaper} transition costs, and access a richer set of \emph{hardware actions}.
+
+\subsection{OS-Only Hardware Mechanisms}
+
+Table~\ref{tab:os_mechanisms} summarizes eleven hardware mechanisms that \sys{} directly controls in ring~0.
+In a traditional stack, CPU page faults know nothing about tensors, while GPU faults, access counters, page tables, and copy-engine runlists remain private to the vendor driver.
+By owning the GPU MMU, channels, and PCIe/NVMe rings directly, \sys{} turns all eleven mechanisms into composable building blocks driven by model-aware policies.
+
+\begin{table}[t]
+\centering
+\caption{Hardware mechanisms controlled directly by \sys{} in ring~0 and how model-aware policies use them.}
+\label{tab:os_mechanisms}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{2.95cm}p{5.05cm}@{}}
+\toprule
+\textbf{Hardware Mechanism} & \textbf{Model-Semantic Use in \sys{}} \\
+\midrule
+GPU replayable page faults & Demand-place KV extents and cold objects on first touch \\
+GPU access counters & Hardware-tracked hot/cold heat for KV blocks and experts \\
+Device semaphores & Zero-SM rendezvous replacing spinning sync kernels \\
+Runlist priority \& preemption & Preempt batch/background work for latency-critical requests \\
+GPU 2~MiB large pages & Minimize weight/KV TLB misses across multi-GB models \\
+BAR VRAM + NVMe P2P & Direct storage-to-VRAM path bypassing host page cache$^\dagger$ \\
+CPU \texttt{UMWAIT}/\texttt{MWAIT} & Interrupt-free idle wait on completion memory words \\
+Direct GPFIFO doorbells & Explicit zero-driver launch submission without batching lag \\
+Multiple copy engines & Independent CE runlists overlapping DMA with GPU compute \\
+OS-owned physical memory & Direct Image physical layout eliminating pinned-staging copies \\
+Polled NVMe queues & Direct block-extent I/O without syscalls or page cache \\
+\bottomrule
+\multicolumn{2}{@{}p{8.0cm}@{}}{\tiny $^\dagger$Wired in \sys{}'s runtime; hardware NVMe P2P DMA mapping is currently blocked under KVM VFIO passthrough on our testbed and documented honestly in \S\ref{sec:eval}.}
+\end{tabular}
+\end{table}

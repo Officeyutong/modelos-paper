@@ -1,12 +1,12 @@
 \begin{abstract}
-Dedicated GPU servers serve large models atop Linux and closed GPU drivers built around processes, 4~KiB pages, and address pinned CUDA graphs, causing multi second cold starts, slow model switches, and memory contention.
-% 专用 GPU 服务器在围绕进程、4~KiB 页与绑定地址 CUDA 图构建的 Linux 及封闭 GPU 驱动之上运行大模型，导致数秒级冷启动、缓慢的模型切换与显存竞争。
-We argue that dedicated AI hosts should elevate the model to a first class OS abstraction, unifying model semantics with direct hardware control.
-% 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，将模型语义与直接硬件控制统一起来。
-We present \sys{}, a 67,328 line Rust OS with 4.27~MiB of kernel text that replaces processes and drivers with Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs beneath pluggable Step Policies.
-% 我们提出 \sys{}，一个由 67,328 行 Rust 构成、内核代码段仅 4.27~MiB 的操作系统，在可插拔 Step 策略之下用 Model Image、Model Instance、Model Object、Step 与可重定位规范程序替代进程与驱动。
-One ring 0 polling core directly drives GPU 2~MiB page tables, replayable faults, copy engines, NVMe queues, and network rings with 0 runtime interrupts.
-% 单个 ring 0 轮询核在 0 运行时中断下直接驱动 GPU 2~MiB 页表、可重放页故障、拷贝引擎、NVMe 队列与网卡环。
-On RTX~5090 hosts, \sys{} cold starts Qwen3.5-27B in 9.46~s, wakes parked models up to 34.0$\times$ faster than vLLM and 299$\times$ faster than Strata, cuts eight model TTFT by 4.46$\times$, and beats Linux on the identical 27B Image by 13.1\% TTFT and 8.2\% TPOT.
-% 在 RTX~5090 主机上，\sys{} 在 9.46~s 内冷启动 Qwen3.5-27B，唤醒停放模型较 vLLM 快 34.0 倍、较 Strata 快 299 倍，将八模型 TTFT 压低 4.46 倍，并在完全相同的 27B Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%。
+Dedicated AI servers run large models atop Linux and closed GPU drivers built around processes and address pinned CUDA graphs, splitting model semantics in user space from GPU memory and queue control in the kernel.
+% 专用 AI 服务器在围绕进程与绑定地址 CUDA 图构建的 Linux 及封闭 GPU 驱动之上运行大模型，将用户态的模型语义与内核态的 GPU 内存及队列控制割裂开来。
+We argue that dedicated AI servers should elevate the model to the first class OS abstraction.
+% 我们主张专用 AI 服务器应当将模型提升为操作系统的一等抽象。
+Because inference executes a fixed operator graph over passive data, verifying operators once at install time eliminates runtime process and driver walls while keeping models and serving policies pluggable.
+% 由于推理在被动数据上执行固定的算子图，安装期一次校验算子即可消除运行时进程与驱动墙，同时保持模型与服务策略可插拔。
+We build \sys{}, a standalone OS whose relocatable GPU programs turn multi GiB transitions into millisecond model context switches and whose kernel exposes direct GPU memory and DMA control to simple stateless policies.
+% 我们构建了独立操作系统 \sys{}，以可重定位 GPU 程序将数十 GiB 模型切换转化为毫秒级模型上下文切换，并由内核向简洁的无状态策略直接暴露 GPU 内存与 DMA 控制。
+Across dense, hybrid, and MoE models on RTX~5090 hosts, \sys{} wakes parked models 34.0$\times$ to 299$\times$ faster, cuts eight model TTFT by 4.46$\times$, and beats Linux on the identical model image by 13.1\% TTFT and 8.2\% TPOT.
+% 在 RTX~5090 主机上横跨稠密、混合与 MoE 模型，\sys{} 将停放模型唤醒加速 34.0 至 299 倍、将八模型 TTFT 压低 4.46 倍，并在完全相同的模型镜像上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%。
 \end{abstract}

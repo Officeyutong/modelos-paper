@@ -22,6 +22,47 @@ One dedicated owner core runs a continuous polling loop over four hardware inter
 % （4）无锁描述符环，将 CPU MoE 专家算子与辅助任务派发至专用工作核。
 When all queues are quiet, cores sleep directly on completion memory addresses using hardware \texttt{UMWAIT} and \texttt{MWAIT} instructions, achieving fully polled execution with 0 delivered hardware interrupts across active serving windows.
 % 当所有队列空闲时，处理器核通过硬件 \texttt{UMWAIT} 与 \texttt{MWAIT} 指令直接在完成内存地址上休眠，在活跃服务窗口内实现 0 硬件中断的全轮询执行。
+Figure~\ref{fig:impl_loop} illustrates this concrete ring 0 owner loop and its direct hardware submission rings.
+% 图~\ref{fig:impl_loop} 展示了这一具体的 ring 0 主控循环及其直接硬件提交环。
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stage/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, fill=blue!10, minimum width=2.30cm, minimum height=0.76cm},
+  ring/.style={draw, rounded corners=2pt, align=center, inner sep=2.5pt, fill=gray!14, minimum width=1.74cm, minimum height=0.60cm},
+  arr/.style={-{Stealth[length=4pt]}, semithick, blue!65!black},
+  back/.style={-{Stealth[length=4pt]}, semithick, orange!80!black, dashed}
+]
+\node[stage] (s1) at (0, 2.30) {\textbf{1. Poll Rings}\\NIC RX, NVMe CQ\\Faults, Completions};
+\node[stage] (s2) at (2.82, 2.30) {\textbf{2. Policy Tables}\\\texttt{os/policy-abi}\\Admit and Place};
+\node[stage] (s3) at (5.64, 2.30) {\textbf{3. Patch and Ring}\\\texttt{ProgramTemplate}\\\texttt{StepTicket} Submit};
+
+\node[ring] (r1) at (0.00, 0.65) {\textbf{NIC RX/TX}\\HTTP/SSE};
+\node[ring] (r2) at (1.88, 0.65) {\textbf{GPFIFO}\\Doorbell};
+\node[ring] (r3) at (3.76, 0.65) {\textbf{Copy Engine}\\Async DMA};
+\node[ring] (r4) at (5.64, 0.65) {\textbf{CPU + NVMe}\\Workers, SQ/CQ};
+
+\begin{scope}[on background layer]
+  \node[draw=blue!60!black, dashed, rounded corners=3pt, inner xsep=6pt, inner ysep=10pt, fit=(s1)(s2)(s3), fill=blue!2] (loopbox) {};
+  \node[font=\tiny\bfseries, text=blue!60!black, anchor=west, fill=white, inner sep=1.5pt] at ($(loopbox.north west)+(0.15,0)$) {Ring 0 Polling Owner Loop (Idle: \texttt{UMWAIT}/\texttt{MWAIT})};
+\end{scope}
+
+\draw[arr] (s1.east) -- (s2.west);
+\draw[arr] (s2.east) -- (s3.west);
+\draw[back] (s3.north) -- ++(0, 0.62) -| node[pos=0.25, above, font=\tiny, text=orange!80!black]{next Step iteration} (s1.north);
+
+\draw[arr] (r1.north) -- (s1.south -| r1);
+\draw[arr] (s3.south -| r2) -- (r2.north);
+\draw[arr] (s3.south -| r3) -- (r3.north);
+\draw[arr] (s3.south -| r4) -- (r4.north);
+\end{tikzpicture}%
+}
+\caption{Concrete ring 0 polling owner loop in \sys{}. Each iteration polls hardware completion rings, queries stateless policies across \texttt{os/policy-abi}, patches a cached \texttt{ProgramTemplate}, and submits hardware work via \texttt{StepTicket} directly to GPFIFO, copy engines, CPU worker rings, and NVMe queues, sleeping via \texttt{UMWAIT}/\texttt{MWAIT} when idle.}
+% \sys{} 具体的 ring 0 轮询主控循环：每轮迭代轮询硬件完成环，通过 \texttt{os/policy-abi} 查询无状态策略，修补缓存的 \texttt{ProgramTemplate}，并通过 \texttt{StepTicket} 直接向 GPFIFO、拷贝引擎、CPU 工作核环与 NVMe 队列提交硬件工作，空闲时经 \texttt{UMWAIT}/\texttt{MWAIT} 休眠。
+\label{fig:impl_loop}
+\end{figure}
 
 \subsection{Direct GPU Control and Relocatable Programs}
 % GPU 直接控制与可重定位程序
@@ -51,5 +92,5 @@ Our implementation integrates three production model families:
 (3)~\textbf{Oversubscribed Sparse MoE}, realized by GLM-4.7-Flash with 512 routed experts and shared feed forward layers, exceeding 32~GiB VRAM through resident expert VRAM caching, reusing shared quantization buffers, accumulating routed expert counts in groups, asynchronous copy engine staging, and polling CPU worker cores.
 % （3）\textbf{超显存稀疏 MoE}，以含 512 个路由专家与共享前馈层的 GLM-4.7-Flash 实现，借助常驻专家显存缓存、复用共享量化缓冲区、分组累加路由专家计数、异步拷贝引擎暂存与轮询 CPU 工作核突破 32~GiB 显存上限。
 
-The complete standalone operating system comprises \textbf{68,844 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.39~MiB} kernel \texttt{.text} image.
-% 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{68,844 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.39~MiB}。
+The complete standalone operating system comprises \textbf{68,786 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.39~MiB} kernel \texttt{.text} image.
+% 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{68,786 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.39~MiB}。

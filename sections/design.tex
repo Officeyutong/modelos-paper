@@ -13,47 +13,75 @@ The upper layer, the \textbf{pluggable serving layer}, supplies declarative Mode
 When an inference request arrives over the network, the polling owner core parses and tokenizes it, queries the active Step Policies for admission and memory placement tables, binds a Relocatable Canonical Program to live Model Objects in the substrate, rings the GPU doorbell, and streams generated tokens directly back to the client upon completion.
 % 当推理请求经网络到达时，轮询主控核对其进行解析与分词，向当前 Step 策略查询准入与内存放置表，将可重定位规范程序绑定到基座中的活跃 Model Object 上，敲响 GPU 门铃，并在完成后将生成的 token 直接流式返回给客户端。
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\resizebox{\columnwidth}{!}{%
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   font=\scriptsize,
-  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=0.58cm},
-  arr/.style={-{Stealth[length=4pt]}, semithick}
+  ext/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, fill=yellow!14, minimum height=0.62cm},
+  topbox/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, minimum height=0.68cm},
+  core/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, minimum height=0.68cm},
+  hw/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=gray!14, minimum height=0.60cm},
+  data/.style={-{Stealth[length=4.5pt]}, semithick, blue!65!black},
+  ctrl/.style={-{Stealth[length=4.5pt]}, semithick, orange!80!black, dashed}
 ]
+% External entities
+\node[ext, minimum width=2.55cm] (clients) at (1.50, 5.75) {\textbf{HTTP/SSE Clients}\\Inference Requests\\and Token Streams};
+\node[ext, minimum width=3.40cm] (audit) at (14.05, 5.75) {\textbf{Install Time Auditor}\\Verifies Operator Kernels\\and Graph Layouts Once};
+
 % Upper layer: Pluggable Serving Layer
-\node[box, fill=orange!12, minimum width=3.55cm] (policy) {\textbf{Step Policies}\\Pure Functions $\rightarrow$ Tables\\Deadline $\cdot$ Budget $\cdot$ Tiering};
-\node[box, fill=green!10, minimum width=3.85cm, right=0.20cm of policy] (images) {\textbf{Declarative Model Images}\\Dense $\cdot$ Hybrid $\cdot$ Sparse MoE\\Verified Operator Graphs};
+\node[topbox, fill=orange!12, minimum width=5.30cm] (policy) at (6.75, 4.15) {\textbf{Step Policies, Stateless Pure Functions}\\Residency $\cdot$ Deadline Admission $\cdot$ Row Budgets $\cdot$ Tiering};
+\node[topbox, fill=green!10, minimum width=4.80cm] (images) at (14.05, 4.15) {\textbf{Declarative Model Images}\\Dense $\cdot$ Hybrid $\cdot$ Sparse MoE\\Operator Graphs $\cdot$ Weight Layouts};
 
 % Lower layer: Kernel Substrate
-\node[box, fill=blue!10, minimum width=7.6cm, below=0.42cm of policy.south west, anchor=north west] (owner) {\textbf{Single Ring 0 Polling Owner Core}\\Network Server and Tokenizer $\rightarrow$ Step Engine $\rightarrow$ Relocatable Canonical Programs};
-\node[box, fill=purple!8, minimum width=7.6cm, below=0.30cm of owner.south west, anchor=north west] (mem) {\textbf{Global Model Aware Memory Manager}\\Model Instances $\cdot$ Model Objects $\cdot$ 2~MiB GPU MMU, Faults, and Counters};
+\node[core, fill=blue!10, minimum width=2.65cm] (net) at (1.50, 2.05) {\textbf{Network and Tokenizer}\\Kernel TCP and HTTP\\Request Queues};
+\node[core, fill=blue!10, minimum width=3.15cm] (step) at (5.00, 2.05) {\textbf{Step Engine}\\Unified Inference and\\Park/Wake Dependency DAG};
+\node[core, fill=blue!10, minimum width=3.20cm] (prog) at (8.80, 2.05) {\textbf{Relocatable Programs}\\Canonical Templates\\In Place Address Patching};
+\node[core, fill=purple!10, minimum width=4.80cm] (mem) at (14.05, 2.05) {\textbf{Global Model Aware Memory}\\Active and Parked Model Instances\\Typed Model Objects across VRAM, RAM, NVMe};
 
-% Dashed boundaries
+% Dashed layer boundaries
 \begin{scope}[on background layer]
-  \node[draw=orange!70!black, dashed, rounded corners=3pt, inner sep=4pt, fit=(policy)(images), label={[font=\scriptsize, anchor=north east, yshift=11pt]north east:\textbf{Pluggable Serving Layer}}] (upperbox) {};
-  \node[draw=blue!70!black, dashed, rounded corners=3pt, inner sep=4pt, fit=(owner)(mem), label={[font=\scriptsize, anchor=north east, yshift=11pt]north east:\textbf{Kernel Substrate, Ring 0}}] (lowerbox) {};
+  \node[draw=orange!75!black, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=10pt, fit=(policy)(images), fill=orange!3] (upperbox) {};
+  \node[font=\scriptsize\bfseries, text=orange!75!black, anchor=west, fill=white, inner sep=1.5pt] at ($(upperbox.north west)+(0.18,0)$) {Pluggable Serving Layer};
+  \node[draw=blue!70!black, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=10pt, fit=(net)(step)(prog)(mem), fill=blue!3] (lowerbox) {};
+  \node[font=\scriptsize\bfseries, text=blue!70!black, anchor=west, fill=white, inner sep=1.5pt] at ($(lowerbox.north west)+(0.18,0)$) {Reusable Kernel Substrate, Ring 0};
 \end{scope}
 
 % Hardware row
-\node[box, fill=gray!12, minimum width=1.78cm, below=0.45cm of mem.south west, anchor=north west] (gpu) {\textbf{GPU Compute}\\Command Rings\\Priority Queues};
-\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of gpu] (ce) {\textbf{Copy Engines}\\Async DMA\\Overlapped I/O};
-\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of ce] (cpu) {\textbf{CPU Workers}\\Polled Rings\\MoE Experts};
-\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of cpu] (io) {\textbf{NVMe and Network}\\Polled Queues\\Direct Extents};
+\node[hw, minimum width=2.70cm] (nic) at (1.50, 0.15) {\textbf{NIC Rings}\\Polled RX/TX\\Zero Interrupts};
+\node[hw, minimum width=2.85cm] (gpu) at (4.70, 0.15) {\textbf{GPU Compute}\\Command Rings\\Priority Runlists};
+\node[hw, minimum width=2.85cm] (mmu) at (8.00, 0.15) {\textbf{GPU MMU}\\2~MiB Pages, Faults\\Access Counters};
+\node[hw, minimum width=2.85cm] (ce) at (11.30, 0.15) {\textbf{Copy Engines}\\Async DMA\\Overlapped I/O};
+\node[hw, minimum width=3.05cm] (cpuio) at (14.75, 0.15) {\textbf{CPU Workers and NVMe}\\Polled MoE Rings\\Direct Block Extents};
 
-\draw[arr] (policy.south) -- node[right, font=\scriptsize]{tables} (owner.north -| policy);
-\draw[arr] (images.south) -- node[right, font=\scriptsize]{recipes} (owner.north -| images);
-\draw[arr] (owner.south) -- (mem.north);
-\draw[arr] (mem.south -| gpu) -- (gpu.north);
-\draw[arr] (mem.south -| ce) -- (ce.north);
-\draw[arr] (mem.south -| cpu) -- (cpu.north);
-\draw[arr] (mem.south -| io) -- (io.north);
+% Flows
+\draw[data] (clients.south) -- node[right, font=\tiny, text=blue!65!black, pos=0.38, fill=white, inner sep=1pt]{requests} (net.north);
+\draw[data] (audit.south) -- node[right, font=\tiny, text=blue!65!black, pos=0.45, fill=white, inner sep=1pt]{verified bundle} (images.north);
+\draw[data] (net.east) -- (step.west);
+\draw[data] (step.east) -- (prog.west);
+\draw[data] (prog.east) -- (mem.west);
+\draw[ctrl] (policy.south -| step) -- node[pos=0.48, right, font=\tiny, text=orange!80!black, fill=white, inner sep=1pt]{decision tables} (step.north);
+\draw[ctrl] ($(mem.north west)+(0.40,0)$) -- ++(0, 0.85) -| ++(-1.55, 1.25) -- (policy.east);
+\node[font=\tiny, text=orange!80!black, fill=white, inner sep=1pt] at (10.50, 4.35) {global telemetry};
+\draw[data] (images.south) -- node[pos=0.48, right, font=\tiny, text=blue!65!black, fill=white, inner sep=1pt]{recipes and layouts} (mem.north);
+
+% Substrate to Hardware
+\draw[data] (net.south) -- (nic.north);
+\draw[data] (prog.south -| gpu) -- (gpu.north);
+\draw[data] (prog.south -| mmu) -- (mmu.north);
+\draw[data] (mem.south -| ce) -- (ce.north);
+\draw[data] (mem.south -| cpuio) -- (cpuio.north);
+\draw[ctrl] ($(mmu.north east)+(-0.15,0)$) -- ++(0, 0.42) -| node[pos=0.25, above, font=\tiny, text=orange!80!black, fill=white, inner sep=1pt]{faults and counts} ($(mem.south west)+(0.65,0)$);
+
+% Legend
+\draw[data] (4.30, -0.62) -- (4.90, -0.62) node[right, text=black, font=\scriptsize]{Data and execution path};
+\draw[ctrl] (8.60, -0.62) -- (9.20, -0.62) node[right, text=black, font=\scriptsize]{Policy tables and hardware telemetry};
 \end{tikzpicture}%
 }
-\caption{\sys{} two layer architecture inside ring 0. Pluggable Step Policies and declarative Model Images sit atop a reusable model native kernel substrate that drives GPU compute, copy engines, CPU workers, NVMe storage, and network rings directly.}
-% \sys{} 的 ring 0 双层架构：可插拔的 Step 策略与声明式 Model Image 位于可复用的模型原生内核基座之上，直接驱动 GPU 计算、拷贝引擎、CPU 工作核、NVMe 存储与网卡环。
+\caption{\sys{} two layer architecture inside ring 0. Declarative Model Images verified at install time and stateless Step Policies sit atop a reusable model native kernel substrate. Solid arrows trace end to end request and Step execution from network arrival to direct hardware submission; dashed arrows show policy decision tables and hardware telemetry closing the scheduling and memory placement loop.}
+% \sys{} 的 ring 0 双层架构：安装期校验的声明式 Model Image 与无状态 Step 策略位于可复用的模型原生内核基座之上；实线箭头描绘请求与 Step 从网络到达至直接硬件提交的端到端执行路径，虚线箭头展示策略决策表与硬件遥测构成的调度与内存放置闭环。
 \label{fig:arch}
-\end{figure}
+\end{figure*}
 
 Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
 % 源自研究动机（\S\ref{sec:motivation}）的三大设计目标主导了 \sys{} 的架构：
@@ -105,8 +133,34 @@ Because compiled program templates remain independent of transient physical plac
 % 由于已编译程序模板不依赖瞬时物理放置，停放活跃 Model Instance 只需拆除其 GPU 页表映射即可立刻回收显存，同时保留主机内存权重状态与程序模板。
 Waking a parked Instance executes as an ordinary kernel Step composed of polled storage reads, pipelined multi engine DMA transfers, and GPU page table updates through the identical scheduling and completion machinery used for token generation.
 % 唤醒停放态 Instance 作为普通内核 Step 执行，由轮询存储读取、流水化多引擎 DMA 搬运与 GPU 页表更新组成，复用与 token 生成完全相同的调度与完成机制。
-Model transitions therefore operate as native OS context switches that preserve compiled programs across switches and fulfill Goal 1.
-% 模型切换因此成为跨切换保留已编译程序的原生操作系统上下文切换，直接达成目标 1。
+Model transitions therefore operate as native OS context switches that preserve compiled programs across switches and fulfill Goal 1, as illustrated in Figure~\ref{fig:lifecycle}.
+% 模型切换因此成为跨切换保留已编译程序的原生操作系统上下文切换，直接达成目标 1，如图~\ref{fig:lifecycle} 所示。
+Separating immutable compiled templates from transient GPU page table mappings lets both parking and waking reuse compiled programs directly.
+% 将不可变的已编译程序模板与瞬时 GPU 页表映射解耦，使停放与唤醒均可直接复用已编译程序。
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  state/.style={draw, rounded corners=2.5pt, align=center, inner sep=4pt, minimum width=3.50cm, minimum height=1.18cm},
+  stepbox/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, fill=orange!10, minimum width=8.60cm},
+  arr/.style={-{Stealth[length=4.5pt]}, semithick, blue!65!black}
+]
+\node[state, fill=green!10] (active) at (0, 2.25) {\textbf{Active Model Instance}\\VRAM: Weights, KV, Live 2~MiB PTEs\\Host RAM: Relocatable Templates};
+\node[state, fill=purple!10] (parked) at (5.35, 2.25) {\textbf{Parked Model Instance}\\VRAM: Released Immediately\\Host RAM: Weights + Templates Kept};
+
+\node[stepbox] (wake) at (2.675, 0.25) {\textbf{Wake Executed as a Standard Kernel Step}\\1. Polled Storage / Host DMA via Copy Engines $\rightarrow$ 2. Map 2~MiB GPU PTEs $\rightarrow$ 3. In Place Relocation Patch};
+
+\draw[arr] (active.east) -- node[above=2pt, font=\scriptsize\bfseries, text=blue!65!black]{Park} node[below=2pt, font=\tiny, text=gray!35!black]{Teardown PTEs} (parked.west);
+\draw[arr] (parked.south) |- (wake.east);
+\draw[arr] (wake.west) -| (active.south);
+\end{tikzpicture}%
+}
+\caption{Model context switch lifecycle in \sys{}. Parking tears down GPU page table entries to reclaim VRAM immediately while preserving host RAM weight state and relocatable program templates. Waking executes as an ordinary kernel Step that pipelines asynchronous DMA, installs new 2~MiB mappings, and patches live addresses in place to reuse compiled templates directly.}
+% \sys{} 中的模型上下文切换生命周期：停放仅拆除 GPU 页表项以立即回收显存，同时保留主机内存权重状态与可重定位程序模板；唤醒作为普通内核 Step 执行，流水化异步 DMA、安装 2~MiB 映射并原地修补实时地址以直接复用已编译模板。
+\label{fig:lifecycle}
+\end{figure}
 
 \subsection{Global Memory Tiers and Hardware Mechanisms}
 % 全局内存层级与硬件机制

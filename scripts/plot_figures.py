@@ -54,7 +54,8 @@ def draw_grouped_bars(ax, labels, values, groups, width=0.56):
 
 
 def plot_rq1_cold_switch():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.35), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.45), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.0, 1.22]})
 
     d1 = DATA["rq1_cold_start_s"]
     bars = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"])
@@ -130,11 +131,11 @@ def plot_rq3_ablation():
     ax.bar(x + w / 2, off_vals, width=w, color=col_off, hatch=h_off,
            edgecolor="black", linewidth=0.6, label="4 KiB or Serialized")
     ax.set_yscale("log")
-    ax.set_ylim(5, 32000)
+    ax.set_ylim(5, 75000)
     ax.set_xticks(x)
     ax.set_xticklabels(d["labels"], fontsize=7.8)
     ax.set_ylabel("Latency, ms")
-    ax.legend(frameon=False, loc="upper right", fontsize=7.5)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, fontsize=7.5)
 
     for i, sp in enumerate(speedups):
         top = max(on_vals[i], off_vals[i])

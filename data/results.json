@@ -5,7 +5,7 @@
     "groups": ["modelos", "baseline_a", "baseline_b", "modelos", "baseline_a"]
   },
   "rq1_context_switch_s": {
-    "labels": ["27B\nPark", "27B\nWake Ready", "27B\nWake Token", "Flash\nPark", "Flash\nWake Ready", "Flash\nStrata Fresh"],
+    "labels": ["27B\nPark", "27B\nWake\nReady", "27B\nWake\nToken", "Flash\nPark", "Flash\nWake\nReady", "Flash\nStrata\nFresh"],
     "values": [0.057, 0.781, 1.059, 0.054, 0.104, 31.082],
     "groups": ["modelos_park", "modelos", "modelos", "modelos_park", "modelos", "baseline_a"]
   },

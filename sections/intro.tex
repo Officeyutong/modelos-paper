@@ -47,8 +47,8 @@ This design is practical because large models execute a fixed compute graph over
 Even inside ring 0, separating the reusable model native OS abstractions from pluggable model declarations and stateless serving policies preserves extensibility across diverse model families and scheduling engines.
 % 即使全部运行在 ring 0 内，将可复用的模型原生操作系统抽象与可插拔的模型声明和无状态服务策略分离开来，依然能保证跨模型家族与跨调度引擎的可扩展性。
 
-We present \sys{}, a standalone model native operating system built in 68,844 lines of Rust and compiling to 4.39~MiB of kernel text.
-% 我们提出 \sys{}，一个由 68,844 行 Rust 构建、编译后内核代码段仅 4.39~MiB 的独立模型原生操作系统。
+We present \sys{}, a standalone model native operating system built in 68,786 lines of Rust and compiling to 4.39~MiB of kernel text.
+% 我们提出 \sys{}，一个由 68,786 行 Rust 构建、编译后内核代码段仅 4.39~MiB 的独立模型原生操作系统。
 \sys{} replaces executables, processes, CUDA contexts, anonymous pages, and driver queues with five reusable first class OS abstractions, namely Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs.
 % \sys{} 用五种可复用的一等操作系统抽象——Model Image、Model Instance、Model Object、Step 与可重定位规范程序——替代了可执行文件、进程、CUDA 上下文、匿名页与驱动队列。
 One ring 0 polling owner core integrates network TCP and HTTP Server Sent Events (SSE) serving, tokenization, Step Policies, direct GPU doorbell submission, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, asynchronous direct memory access (DMA) across independent copy engines, and polled NVMe queues with 0 runtime interrupts.
@@ -71,8 +71,8 @@ This paper makes the following contributions:
 \begin{itemize}
   \item \textbf{A model native OS architecture (\S\ref{sec:design}).} We elevate Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate supporting pluggable Model Images and pure function Step Policies.
   % \textbf{模型原生操作系统架构（\S\ref{sec:design}）。} 我们将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为可复用 ring 0 基座上的一等操作系统抽象，支持可插拔模型声明与纯函数 Step 策略。
-  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 68,844 lines of Rust and 4.39~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families.
-  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 68,844 行 Rust 与 4.39~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一了 GPU 页表、可重放页故障、访问计数器、独立拷贝引擎、轮询 NVMe 队列与网络服务。
+  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 68,786 lines of Rust and 4.39~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families.
+  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 68,786 行 Rust 与 4.39~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一了 GPU 页表、可重放页故障、访问计数器、独立拷贝引擎、轮询 NVMe 队列与网络服务。
   \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We quantify model context switches, multi model SLO attainment, hardware mechanism ablations, and single model throughput against vLLM, SGLang, Strata, llama.cpp, kvcached, Aegaeon, and ServerlessLLM.
   % \textbf{RTX~5090 真机实证评估（\S\ref{sec:eval}）。} 我们对比 vLLM、SGLang、Strata、llama.cpp、kvcached、Aegaeon 与 ServerlessLLM，量化了模型上下文切换、多模型 SLO 达成率、硬件机制消融与单模型吞吐。
 \end{itemize}

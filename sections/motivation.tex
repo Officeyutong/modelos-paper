@@ -6,8 +6,96 @@ When a single dense model runs exclusively on one GPU for hours, general purpose
 % 当单个稠密模型独占一张 GPU 持续运行数小时，通用操作系统抽象并不会落入关键路径，因为启动只发生一次且单个进程独占全部显存。
 Elastic multi model multiplexing and oversubscribed MoE serving invert this workload pattern, requiring tens of gigabytes of model state to transition across VRAM, host RAM, and NVMe in milliseconds.
 % 弹性多模型复用与超显存 MoE 服务彻底反转了这一负载模式，要求数十 GB 的模型状态在毫秒级跨越显存、主机内存与 NVMe 迁移。
-Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles.
-% 在此类负载下，将推理引擎叠放在 Linux 与封闭 GPU 驱动之上会遭遇三大结构性障碍。
+Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles, illustrated in Figure~\ref{fig:motivation}.
+% 在此类负载下，将推理引擎叠放在 Linux 与封闭 GPU 驱动之上会遭遇三大结构性障碍，如图~\ref{fig:motivation} 所示。
+Figure~\ref{fig:motivation}(a) depicts how process isolation and the closed driver boundary split model semantics from hardware memory control, whereas Figure~\ref{fig:motivation}(b) shows how \sys{} unifies both layers inside ring 0 behind install time verification.
+% 图~\ref{fig:motivation}(a) 展示了进程隔离与封闭驱动边界如何将模型语义与硬件内存控制割裂，而图~\ref{fig:motivation}(b) 展示了 \sys{} 如何在安装期校验之后于 ring 0 统一两层控制。
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3.5pt, minimum height=0.62cm},
+  hw/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=gray!14, minimum height=0.58cm},
+  data/.style={-{Stealth[length=4.5pt]}, semithick, blue!65!black},
+  ctrl/.style={-{Stealth[length=4.5pt]}, semithick, orange!80!black, dashed},
+  wall/.style={draw=red!70!black, thick, dashed},
+  trust/.style={draw=green!55!black, thick, dashed}
+]
+% ==================== LEFT PANEL: LINUX + CLOSED GPU STACK ====================
+\node[font=\footnotesize\bfseries] (ltitle) at (3.95, 5.45) {(a) Conventional Linux and Closed GPU Stack};
+
+\node[box, fill=red!8, minimum width=3.55cm] (p1) at (1.95, 4.35) {\textbf{Serving Process A}\\CUDA Context $\cdot$ Fixed VA Graphs\\User Tiering and Flags};
+\node[box, fill=red!8, minimum width=3.55cm] (p2) at (5.95, 4.35) {\textbf{Serving Process B}\\Isolated VRAM Pool\\Private Allocator and Cache};
+
+% Process isolation divider
+\draw[wall] (3.95, 4.92) -- (3.95, 3.68);
+\node[fill=white, inner sep=1.5pt, font=\tiny\bfseries, text=red!70!black] at (3.95, 3.68) {Process Isolation};
+
+\node[box, fill=gray!10, minimum width=3.55cm] (lin) at (1.95, 2.15) {\textbf{Linux Kernel}\\VFS $\cdot$ Page Cache $\cdot$ 4~KiB Pages\\CPU Scheduler and Sockets};
+\node[box, fill=gray!10, minimum width=3.55cm] (drv) at (5.95, 2.15) {\textbf{Closed GPU Driver}\\Opaque Streams and Page Tables\\Generic Fault Migration};
+
+\node[hw, minimum width=1.80cm] (lhw1) at (1.05, 0.80) {\textbf{GPU Compute}\\Static Streams};
+\node[hw, minimum width=1.80cm] (lhw2) at (2.98, 0.80) {\textbf{GPU MMU}\\Blind 4~KiB};
+\node[hw, minimum width=1.80cm] (lhw3) at (4.92, 0.80) {\textbf{Copy Engines}\\Driver Queues};
+\node[hw, minimum width=1.80cm] (lhw4) at (6.85, 0.80) {\textbf{NVMe and NIC}\\Staged Copies};
+
+\begin{scope}[on background layer]
+  \node[draw=gray!55, rounded corners=3pt, inner sep=6pt, fit=(p1)(p2)(lhw1)(lhw4), fill=gray!3] (lframe) {};
+\end{scope}
+
+\draw[data] (p1.south) -- (lin.north);
+\draw[data] (p2.south) -- (drv.north);
+\draw[ctrl] ($(p1.south)+(0.85,0)$) -- ($(drv.north)-(0.85,0)$);
+\draw[data] (lin.south -| lhw4) -- (lhw4.north);
+\draw[data] (drv.south -| lhw1) -- (lhw1.north);
+\draw[data] (drv.south -| lhw2) -- (lhw2.north);
+\draw[data] (drv.south -| lhw3) -- (lhw3.north);
+
+% Draw red wall & opaque badge ON TOP of arrows so zero lines strike through text
+\draw[wall] (0.08, 3.22) -- (7.82, 3.22);
+\node[fill=white, draw=red!40, rounded corners=1.5pt, inner sep=2pt, font=\scriptsize\bfseries, text=red!70!black] at (3.95, 3.22) {Syscall, ioctl, and Closed Driver Wall: Blind to Model Semantics};
+
+% ==================== RIGHT PANEL: MODELOS RING 0 ====================
+\node[font=\footnotesize\bfseries] (rtitle) at (12.45, 5.45) {(b) \sys{}: Model Native OS in Ring 0};
+
+\node[box, fill=orange!12, minimum width=3.55cm] (rpol) at (10.45, 4.35) {\textbf{Pluggable Step Policies}\\Stateless Pure Functions\\Global Admission and Tiering};
+\node[box, fill=green!10, minimum width=3.55cm] (rimg) at (14.45, 4.35) {\textbf{Declarative Model Images}\\Dense $\cdot$ Hybrid $\cdot$ Sparse MoE\\Verified Operator Graphs};
+
+\node[box, fill=blue!10, minimum width=3.55cm] (rstep) at (10.45, 2.15) {\textbf{Single Polling Owner Core}\\HTTP, Tokenizer, and Step Engine\\Relocatable Canonical Programs};
+\node[box, fill=purple!10, minimum width=3.55cm] (rmem) at (14.45, 2.15) {\textbf{Global Model Aware Memory}\\Active and Parked Instances\\Shared VRAM, RAM, and NVMe};
+
+\node[hw, minimum width=1.80cm] (rhw1) at (9.55, 0.80) {\textbf{GPU Compute}\\Direct Doorbell};
+\node[hw, minimum width=1.80cm] (rhw2) at (11.48, 0.80) {\textbf{GPU MMU}\\2~MiB $\cdot$ Faults};
+\node[hw, minimum width=1.80cm] (rhw3) at (13.42, 0.80) {\textbf{Copy Engines}\\Async Overlapped};
+\node[hw, minimum width=1.80cm] (rhw4) at (15.35, 0.80) {\textbf{NVMe and NIC}\\Polled Direct I/O};
+
+\begin{scope}[on background layer]
+  \node[draw=blue!45, rounded corners=3pt, inner sep=6pt, fit=(rpol)(rimg)(rhw1)(rhw4), fill=blue!2] (rframe) {};
+\end{scope}
+
+\draw[ctrl] (rpol.south) -- node[pos=0.80, left, font=\tiny, text=orange!80!black, fill=blue!2, inner sep=1pt]{tables} (rstep.north);
+\draw[data] (rimg.south) -- node[pos=0.80, right, font=\tiny, text=blue!65!black, fill=blue!2, inner sep=1pt]{recipes} (rmem.north);
+\draw[data] (rstep.east) -- (rmem.west);
+\draw[data] (rstep.south -| rhw1) -- (rhw1.north);
+\draw[data] (rmem.south -| rhw2) -- (rhw2.north);
+\draw[data] (rmem.south -| rhw3) -- (rhw3.north);
+\draw[data] (rmem.south -| rhw4) -- (rhw4.north);
+
+% Draw green boundary & opaque badge ON TOP of arrows
+\draw[trust] (8.58, 3.22) -- (16.32, 3.22);
+\node[fill=white, draw=green!45!black, rounded corners=1.5pt, inner sep=2pt, font=\scriptsize\bfseries, text=green!45!black] at (12.45, 3.22) {Install Time Verification Boundary: Zero Syscalls in Ring 0};
+
+% Legend at bottom
+\draw[data] (4.80, -0.02) -- (5.40, -0.02) node[right, text=black, font=\scriptsize]{Data and execution path};
+\draw[ctrl] (8.70, -0.02) -- (9.30, -0.02) node[right, text=black, font=\scriptsize]{Control and policy tables};
+\end{tikzpicture}%
+}
+\caption{Structural contrast motivating \sys{}. Panel~(a) shows how conventional Linux and closed GPU driver stacks separate model semantics in isolated user space processes from physical memory and queue hardware across an opaque syscall and ioctl boundary. Panel~(b) shows how \sys{} audits declarative Model Images once at install time and unites model semantics with direct hardware control inside a single ring 0 kernel.}
+% 驱动 \sys{} 设计的结构对比：子图~(a) 展示传统 Linux 与封闭 GPU 驱动栈如何隔着不透明的系统调用与 ioctl 边界，将孤立用户进程中的模型语义同物理内存及队列硬件割裂；子图~(b) 展示 \sys{} 如何在安装期一次性审计声明式 Model Image，并在单一 ring 0 内核中统一模型语义与直接硬件控制。
+\label{fig:motivation}
+\end{figure*}
 
 \subsection{Heavyweight Process Lifecycle and Static Graphs}
 % 沉重的进程生命周期与静态图

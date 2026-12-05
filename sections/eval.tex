@@ -67,7 +67,7 @@ RQ4 & 27B Agent Decode & Median / p99 TPOT & \textbf{9.86~ms} / 10.45~ms & SGLan
 RQ4 & Flash Agent Decode & Median / p99 TPOT & \textbf{11.97~ms} / 13.50~ms & llama.cpp 106.76~ms & \textbf{8.9$\times$} faster decode \\
 RQ4 & Flash Rate Sweep & TTFT / SLO & \textbf{704.3~ms} / \textbf{100\%} & Strata 1,190.0~ms / 100\% & \textbf{1.69$\times$} lower TTFT \\
 RQ4 & 27B Rate Sweep & Warm TTFT / TPOT / SLO & \textbf{53.0~ms} / \textbf{10.81~ms} / \textbf{100\%} & --- & 100\% SLO across all 18 points \\
-RQ4 & OS Footprint & Kernel text / Interrupts & \textbf{4.39~MiB} / \textbf{0}, 68,844 Rust lines & Dedicated Linux host stack & Fully polled execution \\
+RQ4 & OS Footprint & Kernel text / Interrupts & \textbf{4.39~MiB} / \textbf{0}, 68,786 Rust lines & Dedicated Linux host stack & Fully polled execution \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -177,8 +177,8 @@ These ablations answer RQ3 and confirm the hardware foundations of Goal 2.
 \subsection{Single Model Performance and Runtime Footprint}
 % 单模型性能与运行时足迹
 
-RQ4 asks whether unifying three distinct model families inside a 68,844 line standalone OS preserves competitive single model serving performance and compact runtime footprint.
-% RQ4 检验将三大模型家族统一在 68,844 行独立操作系统内，是否能保持具竞争力的单模型性能与紧凑运行时足迹。
+RQ4 asks whether unifying three distinct model families inside a 68,786 line standalone OS preserves competitive single model serving performance and compact runtime footprint.
+% RQ4 检验将三大模型家族统一在 68,786 行独立操作系统内，是否能保持具竞争力的单模型性能与紧凑运行时足迹。
 We measure median and 99th percentile decode TPOT on the 5 request multiturn agent trace for both Qwen3.5-27B and GLM-4.7-Flash, alongside median TTFT and SLO attainment across the 18 point rate and output length sweep.
 % 我们在 5 笔多轮智能体轨迹上测量 Qwen3.5-27B 与 GLM-4.7-Flash 的中位与第 99 百分位解码 TPOT，并测量 18 点速率与输出长度扫描的中位 TTFT 与 SLO 达成率。
 Figure~\ref{fig:rq4_perf} presents the agent decode latency comparison in panel~(a) and the GLM-4.7-Flash rate sweep TTFT comparison in panel~(b).
@@ -205,7 +205,7 @@ In Figure~\ref{fig:rq4_perf}(b), on the GLM-4.7-Flash rate sweep with doubled ou
 
 Across all single model, context switch, and multi model runs, \sys{} preserves a compact runtime footprint.
 % 在全部单模型、上下文切换与多模型运行中，\sys{} 均保持紧凑的运行时足迹。
-The complete kernel compiles to 4.39~MiB of text from 68,844 lines of Rust and runs across 8 to 20 permanent polled hardware contexts with 0 delivered interrupts between HTTP snapshots.
-% 完整内核由 68,844 行 Rust 编译为 4.39~MiB 代码段，在 8 至 20 个常驻轮询硬件上下文上运行，HTTP 快照间交付中断数为 0。
+The complete kernel compiles to 4.39~MiB of text from 68,786 lines of Rust and runs across 8 to 20 permanent polled hardware contexts with 0 delivered interrupts between HTTP snapshots.
+% 完整内核由 68,786 行 Rust 编译为 4.39~MiB 代码段，在 8 至 20 个常驻轮询硬件上下文上运行，HTTP 快照间交付中断数为 0。
 These results answer RQ4 and validate Goal 3 across dense, hybrid, and sparse MoE model families.
 % 这些结果回答了 RQ4，并在稠密、混合与稀疏 MoE 三类模型家族上验证了目标 3。

@@ -1,7 +1,12 @@
 \section{Conclusion}
+% 结论
 \label{sec:conclusion}
 
 Dedicated AI servers execute large models as their primary workload, yet conventional stacks trap serving inside process oriented operating systems and closed GPU drivers that separate semantics from hardware control.
-We presented \sys{}, a standalone bare metal operating system in 68,844 lines of Rust and 4.39~MiB of kernel text organized into a reusable model native kernel substrate below pluggable Model Images and pure function Step Policies.
+% 专用 AI 服务器以大模型作为核心负载，而传统软件栈却将服务困在割裂语义与硬件控制的进程操作系统及封闭 GPU 驱动之中。
+We presented \sys{}, a standalone model native operating system in 68,844 lines of Rust and 4.39~MiB of kernel text that elevates Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate below pluggable Step Policies.
+% 我们提出了 \sys{}，一个 68,844 行 Rust、4.39~MiB 内核代码段的独立模型原生操作系统，在可插拔 Step 策略之下的可复用 ring 0 基座中将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为一等操作系统抽象。
 Across Intel Core Ultra 9 285K and RTX~5090 evaluations spanning dense, hybrid recurrent attention, and oversubscribed sparse MoE models, \sys{} cuts Qwen3.5-27B cold start to 9.48~s, outperforming llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$, and switches GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup.
+% 在配备 Intel Core Ultra 9 285K 与 RTX~5090、涵盖稠密、混合循环注意力与超显存稀疏 MoE 模型的评估中，\sys{} 将 Qwen3.5-27B 冷启动压至 9.48~s（较 llama.cpp 快 3.82 倍、较 vLLM 快 71.6 倍），将 GLM-4.7-Flash 切换至就绪压至 104~ms（停放 54~ms），较 Strata 全新启动快 299 倍。
 \sys{} reaches 100\% SLO attainment on two model serving and 67.7\% across all 31 requests on eight model serving with 673.8~ms median TTFT, 4.46$\times$ lower than fixed placement, gains 2.56$\times$ to 36.2$\times$ from direct GPU memory mechanisms, and sustains 9.86~ms median TPOT on Qwen3.5-27B and 704~ms TTFT on GLM-4.7-Flash under fully polled execution with 0 runtime interrupts.
+% \sys{} 在双模型服务取得 100\% SLO 达成率，在八模型全部 31 笔请求中取得 67.7\% 达成率与 673.8~ms 中位 TTFT（较固定放置低 4.46 倍），从直接 GPU 内存机制获得 2.56 至 36.2 倍加速，并在 0 运行时中断的全轮询执行下维持 Qwen3.5-27B 的 9.86~ms 中位 TPOT 与 GLM-4.7-Flash 的 704~ms TTFT。

@@ -1,18 +1,32 @@
 \section{Related Work}
+% 相关工作
 \label{sec:related}
 
 \paragraph{Specialized operating systems and unikernels.}
+% 专用操作系统与 Unikernel。
 Exokernel~\cite{engler1995exokernel} exposes raw hardware resources safely to library operating systems, while unikernels~\cite{madhavapeddy2013unikernels} and UKL~\cite{raza2023ukl} link applications directly into ring 0 to remove system call crossings.
+% Exokernel 将裸硬件资源安全暴露给库操作系统，而 unikernel 与 UKL 将应用直接链接进 ring 0 以消除系统调用穿越。
 These systems retain POSIX abstractions such as threads, anonymous virtual memory pages, and file descriptors, and leave discrete GPUs behind closed vendor drivers.
-\sys{} extends the clean slate philosophy to dedicated GPU hosts through a two layer bare metal design, replacing internal OS subsystems with a reusable model native kernel substrate below pluggable Model Images and Step Policies.
+% 这些系统均保留线程、匿名虚拟内存页与文件描述符等 POSIX 抽象，并将离散 GPU 留在封闭厂商驱动之后。
+\sys{} extends the bare metal specialization philosophy to dedicated GPU hosts by elevating Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate below pluggable Step Policies.
+% \sys{} 将裸机专有化理念拓展至专用 GPU 主机，在可插拔 Step 策略之下的可复用 ring 0 基座中将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为一等操作系统抽象。
 
 \paragraph{Kernel bypass dataplanes.}
+% 内核旁路数据平面。
 Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Demikernel~\cite{zhang2021demikernel}, Shenango~\cite{ousters2019shenango}, and Caladan~\cite{fried2020caladan} accelerate networking, storage, and CPU core allocation for microsecond scale RPC services through polling and direct device queues.
+% Arrakis、IX、Demikernel、Shenango 与 Caladan 通过轮询与直连设备队列为微秒级 RPC 服务加速网络、存储与 CPU 核分配。
 While \sys{} adopts polled execution for network and NVMe queues, these systems target CPU bound datacenter microservices and lack GPU page table ownership, relocatable GPU command streams, and gigabyte scale model lifecycle transitions.
+% 尽管 \sys{} 同样对网卡与 NVMe 队列采用轮询执行，上述系统面向 CPU 密集型数据中心微服务，缺少 GPU 页表所有权、可重定位 GPU 命令流与数十 GB 级模型生命周期切换能力。
 \sys{} brings direct polled control to GPU compute rings, independent copy engines, GPU 2~MiB page tables, replayable page faults, and hardware access counters.
+% \sys{} 将直接轮询控制拓展至 GPU 计算环、独立拷贝引擎、GPU 2~MiB 页表、可重放页故障与硬件访问计数器。
 
 \paragraph{LLM serving engines and multi model systems.}
+% 大模型推理引擎与多模型系统。
 Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, DistServe~\cite{zhong2024distserve}, and SGLang~\cite{zheng2024sglang} pioneered continuous batching, paged KV attention, chunked prefill, prefill decode disaggregation, and radix prefix caching in user space.
+% Orca、vLLM、Sarathi-Serve、DistServe 与 SGLang 在用户态开创了连续批处理、分页 KV 注意力、分块预填充、预填充解码分离与基数前缀缓存。
 ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2025} advance fast checkpoint loading, cross model virtual memory KV sharing, and MoE expert offloading above Linux and CUDA.
+% ServerlessLLM、kvcached、Aegaeon 与 Strata 在 Linux 与 CUDA 之上推进了快速检查点加载、跨模型虚拟内存 KV 共享与 MoE 专家卸载。
 \sys{} integrates these serving algorithms into its model native kernel substrate, allowing serving policies to operate directly over global physical memory and relocatable GPU programs.
+% \sys{} 将这些服务算法融入其模型原生内核基座，使服务策略得以直接在全局物理内存与可重定位 GPU 程序上运行。
 Even for Linux deployments, \sys{} identifies the core OS primitives required for elastic model serving, namely relocatable GPU programs, model aware GPU page tables, and policies executed between steps through compact tables.
+% 即使对于仍留在 Linux 上的部署，\sys{} 也指明了弹性模型服务所需的核心操作系统原语：可重定位 GPU 程序、模型感知 GPU 页表以及在 Step 间通过紧凑表执行的策略。

@@ -1,30 +1,49 @@
 \section{Evaluation}
+% 系统评估
 \label{sec:eval}
 
-Our evaluation tests whether trusting model serving to a bare metal, two layer OS achieves our three design goals (\S\ref{sec:design}) by answering four research questions:
+Our evaluation tests whether elevating models into a standalone bare metal OS achieves our three design goals (\S\ref{sec:design}) by answering four research questions:
+% 本节通过回答四个研究问题，检验将模型提升至独立裸机操作系统是否达成三大设计目标（\S\ref{sec:design}）：
 \begin{enumerate}
   \item \textbf{RQ1, model context switches and cold start.} How fast does \sys{} cold start, park, and wake multi GiB models compared to Linux serving stacks?
+  % \textbf{RQ1，模型上下文切换与冷启动。} 相比 Linux 服务栈，\sys{} 冷启动、停放与唤醒数十 GiB 模型的速度有多快？
   \item \textbf{RQ2, global multi model serving.} How effectively does one model native kernel serve colocated models under latency SLOs?
+  % \textbf{RQ2，全局多模型服务。} 单个模型原生内核在延迟 SLO 约束下服务同机多模型的效果如何？
   \item \textbf{RQ3, hardware mechanism contributions.} How much of \sys{}'s performance comes directly from GPU hardware mechanisms controlled by the kernel?
+  % \textbf{RQ3，硬件机制贡献。} \sys{} 的性能收益有多少直接来自内核控制的 GPU 硬件机制？
   \item \textbf{RQ4, single model performance and OS footprint.} Does \sys{} sustain competitive single model throughput across dense, hybrid, and sparse MoE architectures with compact runtime footprint?
+  % \textbf{RQ4，单模型性能与操作系统足迹。} \sys{} 能否在稠密、混合与稀疏 MoE 架构上保持具竞争力的单模型吞吐与紧凑运行时足迹？
 \end{enumerate}
 
 \paragraph{Experimental setup.}
+% 实验设置。
 All measurements run on x86-64 hosts equipped with a 24 core Intel Core Ultra 9 285K CPU, 64~GiB or 128~GiB of host RAM, a Crucial T710 2~TB PCIe Gen5 NVMe SSD, and an NVIDIA GeForce RTX~5090 GPU with 32~GiB of VRAM attached via KVM VFIO passthrough.
+% 所有实测均运行于配备 24 核 Intel Core Ultra 9 285K 处理器、64~GiB 或 128~GiB 主机内存、Crucial T710 2~TB PCIe Gen5 NVMe 固态硬盘及经 KVM VFIO 直通的 32~GiB 显存 NVIDIA GeForce RTX~5090 GPU 的 x86-64 主机上。
 Each evaluated system runs inside a 32~GiB guest allocation on the identical hardware and storage volume.
+% 每个被测系统均在相同硬件与存储卷上的 32~GiB 客户机内存配额内运行。
 We evaluate three production model families covering major serving regimes, namely hybrid recurrent attention Qwen3.5-27B in NVFP4 precision with MTP, oversubscribed sparse MoE GLM-4.7-Flash, and dense Qwen3-0.6B and Qwen3-8B for multi model multiplexing.
+% 我们评估覆盖主流服务形态的三大生产模型家族，包括带 MTP 的 NVFP4 混合循环注意力模型 Qwen3.5-27B、超显存稀疏 MoE 模型 GLM-4.7-Flash，以及用于多模型复用的稠密模型 Qwen3-0.6B 与 Qwen3-8B。
 Workloads span four benchmarks:
+% 测试负载覆盖四类基准：
 (1)~cold start and park/wake transitions using 128 input tokens and 1 output token;
+% （1）采用 128 输入 token 与 1 输出 token 的冷启动与停放/唤醒切换；
 (2)~arrival traces derived from Azure for two colocated models with 25 requests and eight colocated models with 31 requests at 0.125 requests per second under MLPerf~\cite{reddi2020mlperf} server SLO targets requiring TTFT at most 2~s and TPOT at most 100~ms;
+% （2）源自 Azure 的到达轨迹，包含 25 笔请求的双模型同机负载与每秒 0.125 笔、共 31 笔请求的八模型同机负载，遵循要求 TTFT 不超过 2~s 且 TPOT 不超过 100~ms 的 MLPerf 服务器 SLO 目标；
 (3)~a 5 request multiturn agent trace featuring long shared prompt prefixes up to 20,480 tokens; and
+% （3）包含长达 20,480 token 共享提示前缀的 5 笔多轮智能体轨迹；以及
 (4)~an 18 point rate and output length sweep spanning standard and doubled output lengths at arrival rates from 0.125 to 1.0 requests per second.
+% （4）横跨标准与倍增输出长度、到达速率从每秒 0.125 至 1.0 笔请求的 18 点速率与输出长度扫描。
 We compare against vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Strata~\cite{strata2025}, llama.cpp~\cite{llamacpp}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and ServerlessLLM~\cite{fu2024serverlessllm}, as well as a fixed placement configuration of \sys{} that keeps model residency static across requests, driving every system through the identical compiled HTTP/SSE replay client and timing boundaries.
+% 我们对比 vLLM、SGLang、Strata、llama.cpp、kvcached、Aegaeon、ServerlessLLM，以及保持模型驻留静态不变的 \sys{} 固定放置配置，所有系统均由相同的编译型 HTTP/SSE 回放客户端与计时边界驱动。
 Cold start and activation values report single fresh guest measurements, while multi request traces report median and 99th percentile latencies across all completed requests in the window.
+% 冷启动与激活指标报告全新客户机单次实测，多请求轨迹则报告窗口内全部完成请求的中位与第 99 百分位延迟。
 Table~\ref{tab:headline} summarizes the end to end measurements across all four research questions.
+% 表~\ref{tab:headline} 汇总了全部四个研究问题的端到端实测结果。
 
 \begin{table*}[t]
 \centering
 \caption{Summary of end to end experimental results on RTX~5090 hosts across all four research questions.}
+% RTX~5090 主机上四个研究问题的端到端实验结果汇总。
 \label{tab:headline}
 \scriptsize
 \setlength{\tabcolsep}{3.8pt}
@@ -54,89 +73,139 @@ RQ4 & OS Footprint & Kernel text / Interrupts & \textbf{4.39~MiB} / \textbf{0}, 
 \end{table*}
 
 \subsection{Model Context Switches and Cold Start}
+% 模型上下文切换与冷启动
 
 RQ1 asks whether replacing process creation and static CUDA graph capture with relocatable canonical programs and direct OS memory steps accelerates model cold start, parking, and activation.
+% RQ1 检验用可重定位规范程序与直接操作系统内存步骤替代进程创建和静态 CUDA 图捕获，是否能大幅加速模型冷启动、停放与激活。
 We measure total cold start from KVM virtual machine launch to the first HTTP/SSE output token alongside guest resume latency from kernel entry to the first token, as well as model context switch latency from park request to VRAM release and from wake trigger to ready state and first output token.
+% 我们测量从 KVM 虚拟机启动至首个 HTTP/SSE 输出 token 的总冷启动延迟、从内核入口至首词的恢复延迟，以及从停放请求到显存释放、从唤醒触发到就绪与首词的模型上下文切换延迟。
 Figure~\ref{fig:rq1_cold} plots cold start latency in panel~(a) and park and wake transition latency in panel~(b) on a logarithmic scale.
+% 图~\ref{fig:rq1_cold} 以对数坐标在子图~(a) 绘制冷启动延迟，并在子图~(b) 绘制停放与唤醒切换延迟。
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq1_cold_switch.pdf}
 \caption{Model cold start and context switch latency on RTX~5090 plotted on a logarithmic scale for single fresh guest runs. Panel~(a) shows cold start from virtual machine launch to first token on Qwen3.5-27B and GLM-4.7-Flash. Panel~(b) shows park and wake transition latency compared against Strata fresh startup, reaching 104~ms GLM-4.7-Flash wake to ready, 299$\times$ faster than Strata.}
+% RTX~5090 上单次全新客户机的模型冷启动与上下文切换延迟（对数坐标）：子图~(a) 展示 Qwen3.5-27B 与 GLM-4.7-Flash 从虚拟机启动到首词的冷启动时间；子图~(b) 展示停放与唤醒切换延迟并对比 Strata 全新启动，GLM-4.7-Flash 唤醒就绪达 104~ms，较 Strata 快 299 倍。
 \label{fig:rq1_cold}
 \end{figure*}
 
 Direct ring 0 boot and polled NVMe weight loading cut cold start latency sharply in Figure~\ref{fig:rq1_cold}(a).
+% 如图~\ref{fig:rq1_cold}(a) 所示，直接 ring 0 引导与轮询 NVMe 权重加载大幅压低了冷启动延迟。
 Because \sys{} boots a 4.39~MiB kernel image, streams weights directly from NVMe into OS physical memory, and patches prebuilt relocatable programs, Qwen3.5-27B reaches its first token in 9.48~s total and 5.81~s from kernel resume, beating llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$.
+% 由于 \sys{} 仅引导 4.39~MiB 内核镜像、直接从 NVMe 将权重流式读入操作系统物理内存并原地修补预构建可重定位程序，Qwen3.5-27B 总冷启动仅需 9.48~s（内核恢复起 5.81~s），较 llama.cpp 快 3.82 倍、较 vLLM 快 71.6 倍。
 On the larger oversubscribed GLM-4.7-Flash model, \sys{} finishes cold start in 20.24~s total and 16.51~s from kernel resume, beating llama.cpp by 2.51$\times$.
+% 在更大的超显存 GLM-4.7-Flash 模型上，\sys{} 总冷启动耗时 20.24~s（内核恢复起 16.51~s），较 llama.cpp 快 2.51 倍。
 
 Preserving compiled program templates across park and wake cycles turns multi GiB model switching into a millisecond hardware context switch in Figure~\ref{fig:rq1_cold}(b).
+% 如图~\ref{fig:rq1_cold}(b) 所示，跨停放与唤醒周期保留已编译程序模板将数十 GiB 模型切换转化为毫秒级硬件上下文切换。
 Parking either Qwen3.5-27B or GLM-4.7-Flash takes 54 to 57~ms with 0.0~ms fence stall and 1.5 to 20.6~ms GPU page table teardown.
+% 停放 Qwen3.5-27B 或 GLM-4.7-Flash 仅需 54 至 57~ms，栅栏等待 0.0~ms，GPU 页表拆除仅 1.5 至 20.6~ms。
 Waking GLM-4.7-Flash back to ready takes 104~ms observed at the HTTP client, comprising 102.2~ms of kernel wake work and 7.3~ms of overlapped copy engine upload, running 299$\times$ faster than bringing up Strata fresh at 31.08~s to ready.
+% 将 GLM-4.7-Flash 唤醒至就绪在 HTTP 客户端观测为 104~ms（包含 102.2~ms 内核唤醒与 7.3~ms 重叠拷贝引擎上传），较 Strata 31.08~s 的全新就绪启动快 299 倍。
 Waking Qwen3.5-27B takes 781~ms to ready, including 582~ms of pipelined copy engine upload, and 1.06~s to first token, delivering 189.6~ms post wake TTFT and 11.60~ms TPOT and supporting a derived activation throughput of 9,898 jobs per hour per GPU from measured request cycle duration.
+% 唤醒 Qwen3.5-27B 至就绪需 781~ms（含 582~ms 流水化拷贝引擎上传），首词需 1.06~s，唤醒后 TTFT 为 189.6~ms、TPOT 为 11.60~ms，按实测请求周期折算单卡每小时可支撑 9,898 次激活作业。
 These measurements answer RQ1 affirmatively and validate Goal 1.
+% 这些实测结果肯定地回答了 RQ1，并验证了目标 1。
 
 \subsection{Global Multi Model Serving}
+% 全局多模型服务
 
 RQ2 asks whether one model native kernel coordinating memory and deadlines across colocated models improves SLO attainment and tail latency.
+% RQ2 检验单个模型原生内核跨同机模型协调内存与截止期，是否能显著提升 SLO 达成率并压低尾延迟。
 We replay arrival traces derived from Azure over two colocated models with 25 requests and eight colocated models with 31 requests at 0.125 requests per second.
+% 我们回放源自 Azure 的到达轨迹，测试含 25 笔请求的双模型同机负载及每秒 0.125 笔、共 31 笔请求的八模型同机负载。
 We measure overall request SLO attainment, defined as the fraction of requests meeting both TTFT and TPOT targets, the count of models reaching at least 90\% individual attainment, and median TTFT.
+% 我们度量总体请求 SLO 达成率（同时满足 TTFT 与 TPOT 目标的请求占比）、单个模型达成率不低于 90\% 的模型数量以及中位 TTFT。
 Figure~\ref{fig:rq2_slo} compares \sys{} against kvcached and fixed placement serving across both traces.
+% 图~\ref{fig:rq2_slo} 在两条轨迹上将 \sys{} 同 kvcached 与固定放置服务进行对比。
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq2_multimodel_slo.pdf}
 \caption{Global multi model serving on RTX~5090. Panel~(a) shows request SLO attainment and per model 90\% attainment counts on the two model and eight model Azure arrival traces. Panel~(b) shows median TTFT on the eight model trace across all 31 completed requests, where deadline ordering and pipelined wakes cut TTFT by 4.46$\times$ below fixed placement.}
+% RTX~5090 上的全局多模型服务表现：子图~(a) 展示双模型与八模型 Azure 轨迹的请求 SLO 达成率与 90\% 达标模型数；子图~(b) 展示八模型完整 31 笔请求的中位 TTFT，截止期排序与流水化唤醒将 TTFT 较固定放置压低 4.46 倍。
 \label{fig:rq2_slo}
 \end{figure*}
 
 Global admission and scheduling Steps in deadline order raise multi model SLO attainment across both traces in Figure~\ref{fig:rq2_slo}(a) and~(b).
+% 如图~\ref{fig:rq2_slo}(a) 与~(b) 所示，全局准入与按截止期顺序调度 Step 在两条轨迹上均提升了多模型 SLO 达成率。
 On the two model trace, \sys{} achieves 100\% SLO attainment across all 25 requests with 2 of 2 models meeting at least 90\%, 120.2~ms median TTFT, 18.43~ms median TPOT, 331~ms wake latency, 111~ms park latency, and 0 interrupts.
+% 在双模型轨迹上，\sys{} 在全部 25 笔请求中实现 100\% SLO 达成率（2/2 模型不低于 90\%），中位 TTFT 120.2~ms、中位 TPOT 18.43~ms、唤醒 331~ms、停放 111~ms 且 0 中断。
 This matches kvcached at 100\%, whereas Aegaeon and ServerlessLLM record 0\% attainment on the same workload due to startup and switching stalls exceeding the 2~s TTFT budget.
+% 该结果追平 kvcached 的 100\%，而 Aegaeon 与 ServerlessLLM 在同一负载上因启动与切换停顿超过 2~s TTFT 预算而录得 0\% 达成率。
 On the demanding eight model trace, admitting tokens by earliest deadline and pipelining wake uploads delivers 67.7\% SLO attainment across all 31 completed requests with 6 of 8 models meeting at least 90\% SLO, 673.8~ms median TTFT, and 15.88~ms median TPOT with 18.91~ms at the 99th percentile.
+% 在严苛的八模型轨迹上，按最早截止期准入 token 并流水化唤醒上传在全部 31 笔完成请求中达到 67.7\% SLO 达成率（8 个模型中 6 个达 90\% 以上），中位 TTFT 673.8~ms，中位 TPOT 15.88~ms（第 99 百分位 18.91~ms）。
 Compared against fixed placement serving on the identical 31 request trace at 45.2\% SLO, 5 of 8 models at least 90\%, and 3,005~ms median TTFT, \sys{} raises SLO attainment by 22.5 percentage points and cuts median TTFT by 4.46$\times$.
+% 对比同一 31 笔请求轨迹上的固定放置服务（45.2\% SLO、5/8 模型达 90\%、中位 TTFT 3,005~ms），\sys{} 将 SLO 达成率提高 22.5 个百分点并将中位 TTFT 压低 4.46 倍。
 These measurements answer RQ2 affirmatively and demonstrate Goal 2.
+% 这些实测肯定地回答了 RQ2，并证明了目标 2。
 
 \subsection{Hardware Mechanism Contributions}
+% 硬件机制贡献
 
 RQ3 asks how much of \sys{}'s performance comes directly from GPU hardware mechanisms controlled by the kernel.
+% RQ3 检验 \sys{} 的性能收益有多少直接源于内核控制的 GPU 硬件机制。
 We run controlled ablations on Qwen3.5-27B by toggling individual kernel managed mechanisms on and off while keeping the model, operators, and prompts identical, measuring TTFT and TPOT in milliseconds.
+% 我们在 Qwen3.5-27B 上保持模型、算子与提示词完全一致，逐项开关单个内核托管机制并记录毫秒级 TTFT 与 TPOT。
 In the page fault ablation, the disabled baseline copies KV extents synchronously before launch instead of demand placing extents on first GPU touch.
+% 在页故障消融中，关闭基线在提交前同步拷贝 KV 区间，而非在 GPU 首次触达时按需放置。
 Figure~\ref{fig:rq3_mech} shows the latency impact of 2~MiB GPU large pages and replayable GPU page faults.
+% 图~\ref{fig:rq3_mech} 展示了 2~MiB GPU 大页与可重放 GPU 页故障对延迟的影响。
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq3_ablation.pdf}
 \caption{Hardware mechanism ablation on Qwen3.5-27B plotted on a logarithmic scale. Direct kernel control over 2~MiB GPU large pages speeds up TTFT by 2.56$\times$ and TPOT by 1.39$\times$, while replayable GPU page faults speed up TTFT by 36.2$\times$ over synchronous staging.}
+% Qwen3.5-27B 硬件机制消融实验（对数坐标）：内核直控 2~MiB GPU 大页分别带来 2.56 倍 TTFT 与 1.39 倍 TPOT 加速，可重放 GPU 页故障较同步搬运实现 36.2 倍 TTFT 加速。
 \label{fig:rq3_mech}
 \end{figure}
 
 Direct kernel control over GPU memory hardware produces large, reproducible speedups in Figure~\ref{fig:rq3_mech}.
+% 如图~\ref{fig:rq3_mech} 所示，内核直控 GPU 内存硬件带来了显著且可复现的加速。
 Enabling 2~MiB GPU large pages cuts 27B TTFT from 625.2~ms to 244.6~ms, a 2.56$\times$ speedup, and cuts TPOT from 17.68~ms to 12.75~ms, a 1.39$\times$ speedup, by shrinking GPU TLB footprint across 14~GiB of weights and KV blocks.
+% 启用 2~MiB GPU 大页缩小了 14~GiB 权重与 KV 块的 GPU TLB 占用，将 27B 的 TTFT 从 625.2~ms 压至 244.6~ms（加速 2.56 倍），并将 TPOT 从 17.68~ms 压至 12.75~ms（加速 1.39 倍）。
 Enabling replayable GPU page faults for demand KV placement cuts TTFT from 8,936.2~ms to 247.0~ms, a 36.2$\times$ speedup, while holding decode latency steady at 12.77~ms.
+% 启用可重放 GPU 页故障按需放置 KV 将 TTFT 从 8,936.2~ms 压至 247.0~ms（加速 36.2 倍），同时解码延迟稳定保持在 12.77~ms。
 In a dedicated copy engine concurrency microbenchmark pairing weight transfers with dense matrix compute, overlapping DMA on independent copy engine runlists with GPU compute reduces combined execution time from 31.97~ms serialized to 20.00~ms overlapped, a 1.60$\times$ speedup.
+% 在权重搬运与稠密矩阵计算并发的拷贝引擎微基准中，独立拷贝引擎运行列表与 GPU 计算重叠将总耗时从串行 31.97~ms 压至重叠 20.00~ms（加速 1.60 倍）。
 Single request 27B decode latency stays at 12.75~ms with hardware GPU access counters enabled versus 12.83~ms with counters off, supplying hardware heat telemetry with negligible decode overhead.
+% 开启硬件 GPU 访问计数器后，单请求 27B 解码延迟为 12.75~ms（关闭时 12.83~ms），几乎零额外解码开销地提供硬件冷热遥测。
 These ablations answer RQ3 and confirm the hardware foundations of Goal 2.
+% 这些消融实验回答了 RQ3，并印证了目标 2 的硬件基础。
 
 \subsection{Single Model Performance and Runtime Footprint}
+% 单模型性能与运行时足迹
 
 RQ4 asks whether unifying three distinct model families inside a 68,844 line standalone OS preserves competitive single model serving performance and compact runtime footprint.
+% RQ4 检验将三大模型家族统一在 68,844 行独立操作系统内，是否能保持具竞争力的单模型性能与紧凑运行时足迹。
 We measure median and 99th percentile decode TPOT on the 5 request multiturn agent trace for both Qwen3.5-27B and GLM-4.7-Flash, alongside median TTFT and SLO attainment across the 18 point rate and output length sweep.
+% 我们在 5 笔多轮智能体轨迹上测量 Qwen3.5-27B 与 GLM-4.7-Flash 的中位与第 99 百分位解码 TPOT，并测量 18 点速率与输出长度扫描的中位 TTFT 与 SLO 达成率。
 Figure~\ref{fig:rq4_perf} presents the agent decode latency comparison in panel~(a) and the GLM-4.7-Flash rate sweep TTFT comparison in panel~(b).
+% 图~\ref{fig:rq4_perf} 在子图~(a) 呈现智能体解码延迟对比，在子图~(b) 呈现 GLM-4.7-Flash 速率扫描 TTFT 对比。
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq4_single_model.pdf}
 \caption{Single model serving performance on RTX~5090. Panel~(a) shows median decode TPOT across the 5 request multiturn agent trace on a logarithmic scale, where \sys{} reaches 9.86~ms on Qwen3.5-27B, 1.85$\times$ faster than SGLang MTP with standard cache, and 11.97~ms on GLM-4.7-Flash, 8.9$\times$ faster than llama.cpp. Panel~(b) shows median TTFT on the GLM-4.7-Flash rate sweep with doubled output length at 0.125 requests per second, where \sys{} beats Strata by 1.69$\times$.}
+% RTX~5090 上的单模型服务性能：子图~(a) 展示 5 笔多轮智能体轨迹的中位解码 TPOT（对数坐标），\sys{} 在 Qwen3.5-27B 达 9.86~ms（较标准缓存 SGLang MTP 快 1.85 倍）、在 GLM-4.7-Flash 达 11.97~ms（较 llama.cpp 快 8.9 倍）；子图~(b) 展示每秒 0.125 笔、倍增输出长度的 GLM-4.7-Flash 速率扫描中位 TTFT，\sys{} 较 Strata 快 1.69 倍。
 \label{fig:rq4_perf}
 \end{figure*}
 
 \sys{} achieves strong single model serving performance across hybrid and oversubscribed MoE models using the same open source operator kernels as Linux engines.
+% 使用与 Linux 引擎相同的开源算子内核，\sys{} 在混合架构与超显存 MoE 模型上均取得强劲的单模型性能。
 In Figure~\ref{fig:rq4_perf}(a), \sys{} sustains 9.86~ms median TPOT and 10.45~ms at the 99th percentile on the Qwen3.5-27B multiturn agent trace, running 1.85$\times$ faster than SGLang MTP with standard prefix caching at 18.21~ms while reaching 20,480 cached prefix tokens at the 99th percentile.
+% 如图~\ref{fig:rq4_perf}(a) 所示，\sys{} 在 Qwen3.5-27B 多轮智能体轨迹上维持 9.86~ms 中位 TPOT（第 99 百分位 10.45~ms），较标准前缀缓存 SGLang MTP（18.21~ms）快 1.85 倍，且第 99 百分位前缀缓存命中达 20,480 token。
 Across all 18 points of the Qwen3.5-27B rate and output length sweep, \sys{} achieves 100\% SLO attainment with 53.0~ms warm TTFT and 10.81~ms median TPOT.
+% 在 Qwen3.5-27B 全部 18 个速率与输出长度扫描点上，\sys{} 均实现 100\% SLO 达成率，热窗 TTFT 为 53.0~ms，中位 TPOT 为 10.81~ms。
 On the oversubscribed GLM-4.7-Flash MoE model in Figure~\ref{fig:rq4_perf}(a), resident VRAM expert caching, shared quantization reuse, and 2~MiB first touch mappings deliver 11.97~ms median agent TPOT and 13.50~ms at the 99th percentile, outperforming llama.cpp at 106.76~ms by 8.9$\times$.
+% 在图~\ref{fig:rq4_perf}(a) 的超显存 GLM-4.7-Flash MoE 模型上，常驻显存专家缓存、共享量化复用与 2~MiB 首次触达映射实现 11.97~ms 中位 TPOT（第 99 百分位 13.50~ms），较 llama.cpp（106.76~ms）快 8.9 倍。
 In Figure~\ref{fig:rq4_perf}(b), on the GLM-4.7-Flash rate sweep with doubled output length at 0.125 requests per second, \sys{} delivers 704.3~ms median TTFT and 100\% SLO attainment, beating Strata at 1,190.0~ms by 1.69$\times$ on the identical workload.
+% 在图~\ref{fig:rq4_perf}(b) 中每秒 0.125 笔、倍增输出长度的 GLM-4.7-Flash 速率扫描点上，\sys{} 以 704.3~ms 中位 TTFT 实现 100\% SLO 达成率，在同一负载上较 Strata（1,190.0~ms）快 1.69 倍。
 
 Across all single model, context switch, and multi model runs, \sys{} preserves a compact runtime footprint.
+% 在全部单模型、上下文切换与多模型运行中，\sys{} 均保持紧凑的运行时足迹。
 The complete kernel compiles to 4.39~MiB of text from 68,844 lines of Rust and runs across 8 to 20 permanent polled hardware contexts with 0 delivered interrupts between HTTP snapshots.
+% 完整内核由 68,844 行 Rust 编译为 4.39~MiB 代码段，在 8 至 20 个常驻轮询硬件上下文上运行，HTTP 快照间交付中断数为 0。
 These results answer RQ4 and validate Goal 3 across dense, hybrid, and sparse MoE model families.
+% 这些结果回答了 RQ4，并在稠密、混合与稀疏 MoE 三类模型家族上验证了目标 3。

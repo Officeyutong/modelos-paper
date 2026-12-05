@@ -1,28 +1,49 @@
 \section{Background}
+% 背景知识
 \label{sec:background}
 
 This section summarizes the structure of large model execution and the hardware interfaces exposed by discrete GPUs that \sys{} builds on.
+% 本节概述 \sys{} 所依托的大模型执行结构以及离散 GPU 暴露的硬件接口。
 
 \subsection{Large Model Execution and Memory Objects}
+% 大模型执行与内存对象
 
 Autoregressive LLM inference executes each request in two phases.
+% 自回归 LLM 推理分两个阶段执行每个请求。
 During prefill, the model processes input prompt tokens in parallel to populate per layer KV cache tensors and emit the first output token, which determines TTFT.
+% 在预填充阶段，模型并行处理输入提示词 token 以填充各层 KV 缓存张量并生成首个输出 token，从而决定 TTFT。
 During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT.
+% 在解码阶段，模型每步读取历史 KV 张量并生成一个 token，从而决定 TPOT。
 Multi Token Prediction (MTP) extends decode by drafting candidate future tokens and verifying them in a single forward pass.
+% 多词预测（MTP）通过起草候选未来 token 并在单次前向传播中批量验证来扩展解码过程。
 
 Modern serving fleets run three architectural families with distinct memory behavior.
+% 现代推理集群运行三类具有不同内存特征的模型架构。
 Dense transformers such as Qwen3-0.6B and Qwen3-8B activate every weight matrix on every token.
+% Qwen3-0.6B 与 Qwen3-8B 等稠密 Transformer 在每个 token 上都会激活全部权重矩阵。
 Hybrid recurrent attention models such as Qwen3.5-27B combine Gated DeltaNet linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
+% Qwen3.5-27B 等混合循环注意力模型将 Gated DeltaNet 线性循环层与全注意力层结合，同时维护固定大小的循环状态与持续增长的 KV 缓存块。
 Sparse MoE models such as GLM-4.7-Flash route each token through a small subset of hundreds of expert feed forward networks.
+% GLM-4.7-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集。
 Because total expert weights often exceed the VRAM capacity of a single GPU, such as 32~GiB on consumer hardware, MoE servers store cold experts in host RAM or NVMe storage and either transfer active experts into VRAM or evaluate cold experts on CPU cores.
+% 由于全部专家权重常超出单张 GPU 的显存容量（例如消费级硬件上的 32~GiB），MoE 服务会将冷专家存放在主机内存或 NVMe 存储中，再将活跃专家迁入显存或在 CPU 核上执行冷专家计算。
 Across all three families, runtime state decomposes into five typed memory objects, namely immutable weights, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, and activation scratch buffers.
+% 在全部三类架构中，运行时状态均可清晰分解为五类带类型的内存对象：不可变权重、KV 缓存块、可复用提示前缀快照、MoE 专家分片与激活暂存缓冲区。
 \sys{} maps these five object types directly onto OS managed memory tiers.
+% \sys{} 将这五类对象直接映射到操作系统管理的内存层级上。
 
 \subsection{GPU Execution and Memory Hardware}
+% GPU 执行与内存硬件
 
 Discrete GPUs expose four hardware subsystems that govern serving latency and memory efficiency.
+% 离散 GPU 暴露出决定服务延迟与内存效率的四大硬件子系统。
 First, compute kernels submit through GPFIFO command rings that reference queue metadata descriptors and trigger execution when host software writes a memory mapped doorbell register.
+% 首先，计算算子通过引用队列元数据描述符的 GPFIFO 命令环提交，并由主机软件写入内存映射门铃寄存器触发执行。
 Second, dedicated hardware copy engines perform asynchronous DMA transfers between host RAM and VRAM on independent runlists that execute concurrently with GPU streaming multiprocessors.
+% 其次，专用硬件拷贝引擎在独立运行列表上执行主机内存与显存之间的异步 DMA 搬运，与 GPU 流多处理器并发运行。
 Third, the GPU memory management unit (MMU) translates virtual addresses through hierarchical page tables supporting 4~KiB, 64~KiB, and 2~MiB large pages, raises replayable page faults on unmapped accesses, and records hardware access counters per address range.
+% 第三，GPU 内存管理单元（MMU）经由支持 4~KiB、64~KiB 与 2~MiB 大页的多级页表转换虚拟地址，在访问未映射页时触发可重放页故障，并按地址区间记录硬件访问计数器。
 Fourth, device semaphores synchronize compute and copy queues directly in memory, while runlist priorities allow latency sensitive queues to preempt background work.
+% 第四，设备信号量直接在内存中同步计算与拷贝队列，而运行列表优先级允许延迟敏感队列抢占后台任务。
 \sys{} drives all four subsystems directly from ring 0 to implement its model native kernel substrate.
+% \sys{} 在 ring 0 直接驱动这四大子系统，以构建其模型原生内核基座。

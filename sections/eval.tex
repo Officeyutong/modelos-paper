@@ -190,8 +190,8 @@ Figure~\ref{fig:rq4_perf} presents the agent decode latency comparison in panel~
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq4_single_model.pdf}
-\caption{Single model serving performance on RTX~5090 plotted on a logarithmic scale. Panel~(a) shows median decode TPOT across the 5 request multiturn agent trace, where \sys{} beats Linux on the identical 27B Image by 7.9\%, SGLang MTP by 1.85$\times$, and llama.cpp on Flash by 8.9$\times$. Panel~(b) shows median TTFT on the GLM-4.7-Flash rate sweep at 0.125 requests per second for standard 1x and doubled output lengths, beating Linux baselines by 14.83$\times$ and 1.69$\times$.}
-% RTX~5090 上的单模型服务性能（对数坐标）：子图~(a) 展示 5 笔多轮智能体轨迹的中位解码 TPOT，\sys{} 在完全相同的 27B Image 上较 Linux 快 7.9\%、较 SGLang MTP 快 1.85 倍、在 Flash 上较 llama.cpp 快 8.9 倍；子图~(b) 展示每秒 0.125 笔标准与倍增输出的 GLM-4.7-Flash 速率扫描中位 TTFT，分别较 Linux 基线快 14.83 倍与 1.69 倍。
+\caption{Single model serving performance on RTX~5090 plotted on a logarithmic scale. Panel~(a) shows median decode TPOT across the 5 request multiturn agent trace, where \sys{} beats Linux on the identical 27B Image by 8.2\%, SGLang MTP by 1.85$\times$, and llama.cpp on Flash by 8.9$\times$. Panel~(b) shows median TTFT on the GLM-4.7-Flash rate sweep at 0.125 requests per second for standard 1x and doubled output lengths, beating Linux baselines by 14.83$\times$ and 1.69$\times$.}
+% RTX~5090 上的单模型服务性能（对数坐标）：子图~(a) 展示 5 笔多轮智能体轨迹的中位解码 TPOT，\sys{} 在完全相同的 27B Image 上较 Linux 快 8.2\%、较 SGLang MTP 快 1.85 倍、在 Flash 上较 llama.cpp 快 8.9 倍；子图~(b) 展示每秒 0.125 笔标准与倍增输出的 GLM-4.7-Flash 速率扫描中位 TTFT，分别较 Linux 基线快 14.83 倍与 1.69 倍。
 \label{fig:rq4_perf}
 \end{figure*}
 

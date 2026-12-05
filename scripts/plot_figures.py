@@ -54,11 +54,12 @@ def draw_grouped_bars(ax, labels, values, groups, width=0.56):
 
 
 def plot_rq1_cold_switch():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.45), dpi=300,
-                                   gridspec_kw={"width_ratios": [1.14, 1.18]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.9, 2.45), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.22, 1.18]})
 
     d1 = DATA["rq1_cold_start_s"]
-    bars = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"])
+    bars = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"], width=0.52)
+    ax1.tick_params(axis="x", labelsize=7.5)
     ax1.set_yscale("log")
     ax1.set_ylim(3, 1800)
     ax1.set_ylabel("Cold Start Latency, s")
@@ -66,11 +67,12 @@ def plot_rq1_cold_switch():
     for b, v in zip(bars, d1["values"]):
         lbl = f"{v:.1f}s" if v >= 10 else f"{v:.2f}s"
         ax1.text(b.get_x() + b.get_width() / 2, v * 1.16, lbl,
-                 ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax1.axvline(2.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+                 ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+    ax1.axvline(3.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
 
     d2 = DATA["rq1_context_switch_s"]
-    bars2 = draw_grouped_bars(ax2, d2["labels"], d2["values"], d2["groups"])
+    bars2 = draw_grouped_bars(ax2, d2["labels"], d2["values"], d2["groups"], width=0.52)
+    ax2.tick_params(axis="x", labelsize=7.5)
     ax2.set_yscale("log")
     ax2.set_ylim(0.02, 120)
     ax2.set_ylabel("Transition Latency, s")
@@ -78,8 +80,9 @@ def plot_rq1_cold_switch():
     for b, v in zip(bars2, d2["values"]):
         lbl = f"{v*1000:.0f}ms" if v < 0.5 else f"{v:.2f}s"
         ax2.text(b.get_x() + b.get_width() / 2, v * 1.18, lbl,
-                 ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax2.axvline(2.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+                 ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+    ax2.axvline(1.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+    ax2.axvline(3.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
 
     fig.tight_layout(pad=0.6)
     fig.savefig(OUT / "fig_rq1_cold_switch.pdf", bbox_inches="tight")
@@ -87,18 +90,20 @@ def plot_rq1_cold_switch():
 
 
 def plot_rq2_multimodel_slo():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.35), dpi=300,
-                                   gridspec_kw={"width_ratios": [1.35, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.38), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.62, 0.88]})
 
     d1 = DATA["rq2_multimodel_slo_pct"]
     bars = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"], width=0.52)
-    ax1.set_ylim(0, 128)
+    ax1.tick_params(axis="x", labelsize=7.6)
+    ax1.set_ylim(0, 126)
     ax1.set_ylabel("Request SLO Attainment, %")
-    ax1.set_xlabel("(a) Multi Model SLO Attainment")
+    ax1.set_xlabel("(a) Multi Model SLO Attainment (models $\\geq$90%)")
     for b, v, m in zip(bars, d1["values"], d1["models_at_90pct"]):
-        ax1.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.1f}%\n{m} $\\geq$90%",
-                 ha="center", va="bottom", fontsize=7.5, fontweight="bold")
-    ax1.axvline(1.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+        ax1.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.1f}%\n{m}",
+                 ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+    ax1.axvline(2.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+    ax1.axvline(3.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
 
     d2 = DATA["rq2_eight_model_ttft_ms"]
     b2 = draw_grouped_bars(ax2, d2["labels"], d2["values"], d2["groups"], width=0.45)
@@ -149,28 +154,30 @@ def plot_rq3_ablation():
 
 
 def plot_rq4_single_model():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.35), dpi=300,
-                                   gridspec_kw={"width_ratios": [1.45, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 2.35), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.35, 1.05]})
 
     d1 = DATA["rq4_agent_decode_tpot_ms"]
-    b1 = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"], width=0.52)
+    b1 = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"], width=0.54)
     ax1.set_yscale("log")
     ax1.set_ylim(4, 280)
     ax1.set_ylabel("Median TPOT, ms/token")
     ax1.set_xlabel("(a) Multiturn Agent Decode Latency")
     for b, v in zip(b1, d1["values"]):
         ax1.text(b.get_x() + b.get_width() / 2, v * 1.16, f"{v:.2f}ms",
-                 ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax1.axvline(1.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
+                 ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+    ax1.axvline(2.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
 
     d2 = DATA["rq4_flash_sweep_ttft_ms"]
-    b2 = draw_grouped_bars(ax2, d2["labels"], d2["values"], d2["groups"], width=0.44)
-    ax2.set_ylim(0, 1450)
+    b2 = draw_grouped_bars(ax2, d2["labels"], d2["values"], d2["groups"], width=0.50)
+    ax2.set_yscale("log")
+    ax2.set_ylim(250, 26000)
     ax2.set_ylabel("Median TTFT, ms")
     ax2.set_xlabel("(b) GLM-4.7-Flash Rate Sweep TTFT")
     for b, v in zip(b2, d2["values"]):
-        ax2.text(b.get_x() + b.get_width() / 2, v + 30, f"{v:.0f}ms",
-                 ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+        ax2.text(b.get_x() + b.get_width() / 2, v * 1.16, f"{v:.0f}ms",
+                 ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+    ax2.axvline(1.5, color="#BBBBBB", linestyle=":", linewidth=0.9)
 
     fig.tight_layout(pad=0.6)
     fig.savefig(OUT / "fig_rq4_single_model.pdf", bbox_inches="tight")

@@ -47,8 +47,8 @@ This design is practical because large models execute a fixed compute graph over
 Even inside ring 0, separating the reusable model native OS abstractions from pluggable model declarations and stateless serving policies preserves extensibility across diverse model families and scheduling engines.
 % 即使全部运行在 ring 0 内，将可复用的模型原生操作系统抽象与可插拔的模型声明和无状态服务策略分离开来，依然能保证跨模型家族与跨调度引擎的可扩展性。
 
-We present \sys{}, a standalone model native operating system built in 68,353 lines of Rust and compiling to 4.39~MiB of kernel text.
-% 我们提出 \sys{}，一个由 68,353 行 Rust 构建、编译后内核代码段仅 4.39~MiB 的独立模型原生操作系统。
+We present \sys{}, a standalone model native operating system built in 67,328 lines of Rust and compiling to 4.27~MiB of kernel text.
+% 我们提出 \sys{}，一个由 67,328 行 Rust 构建、编译后内核代码段仅 4.27~MiB 的独立模型原生操作系统。
 \sys{} replaces executables, processes, CUDA contexts, anonymous pages, and driver queues with five reusable first class OS abstractions, namely Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs.
 % \sys{} 用五种可复用的一等操作系统抽象——Model Image、Model Instance、Model Object、Step 与可重定位规范程序——替代了可执行文件、进程、CUDA 上下文、匿名页与驱动队列。
 One ring 0 polling owner core integrates network TCP and HTTP Server Sent Events (SSE) serving, tokenization, Step Policies, direct GPU doorbell submission, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, asynchronous direct memory access (DMA) across independent copy engines, and polled NVMe queues with 0 runtime interrupts.
@@ -57,22 +57,22 @@ Because compiled GPU programs are relocatable, parking releases VRAM via page ta
 % 由于已编译的 GPU 程序可重定位，停放模型通过拆除页表释放显存并保留模板，从而将模型切换转化为原生硬件上下文切换。
 We evaluate \sys{} on Intel Core Ultra 9 285K and RTX~5090 hosts running hybrid Qwen3.5-27B, oversubscribed sparse MoE GLM-4.7-Flash, and dense Qwen3-0.6B and Qwen3-8B across multiturn agent traces, rate sweeps, and arrival traces derived from Azure.
 % 我们在 Intel Core Ultra 9 285K 与 RTX~5090 主机上，跨多轮智能体轨迹、速率扫描与源自 Azure 的到达轨迹评估了混合架构 Qwen3.5-27B、超显存稀疏 MoE GLM-4.7-Flash 与稠密 Qwen3-0.6B/8B。
-\sys{} cold starts Qwen3.5-27B in 9.46~s, outperforming llama.cpp by 3.83$\times$ and vLLM by 71.7$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
-% \sys{} 在 9.46~s 内完成 Qwen3.5-27B 冷启动（较 llama.cpp 快 3.83 倍、较 vLLM 快 71.7 倍），并在 20.24~s 内完成 GLM-4.7-Flash 冷启动（较 llama.cpp 快 2.51 倍）。
-\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B to ready in 735~ms with 59.6~ms parking, running 34.0$\times$ faster than vLLM Sleep Level 2 at 24.96~s.
-% \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍；将 Qwen3.5-27B 唤醒至就绪仅需 735~ms（停放耗时 59.6~ms），较 24.96~s 的 vLLM Sleep Level 2 快 34.0 倍。
-On multi model serving, \sys{} matches kvcached at 100\% SLO attainment on two models with 331~ms wake latency, and reaches 67.7\% full window attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
-% 在多模型服务上，\sys{} 在双模型负载以 331~ms 唤醒延迟取得 100\% SLO 达成率追平 kvcached，并在八模型完整 31 笔请求窗口取得 67.7\% 达成率（8 个模型中 6 个达 90\% 以上、中位 TTFT 673.8~ms），较固定放置高 22.5 个百分点且 TTFT 低 4.46 倍。
-Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving sustains 9.86~ms median TPOT on Qwen3.5-27B, 11.97~ms median TPOT on GLM-4.7-Flash, and 704~ms TTFT on the GLM-4.7-Flash rate sweep, outperforming Strata by 1.69$\times$.
-% 直接控制 GPU 2~MiB 大页与可重放 GPU 页故障分别将 27B 的 TTFT 加速 2.56 倍与 36.2 倍；在单模型服务中，Qwen3.5-27B 维持 9.86~ms 中位 TPOT，GLM-4.7-Flash 维持 11.97~ms 中位 TPOT 并在速率扫描上以 704~ms TTFT 领先 Strata 1.69 倍。
+\sys{} cold starts Qwen3.5-27B in 9.46~s, outperforming llama.cpp by 3.83$\times$, ServerlessLLM by 7.70$\times$, and vLLM by 71.7$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
+% \sys{} 在 9.46~s 内完成 Qwen3.5-27B 冷启动（较 llama.cpp 快 3.83 倍、较 ServerlessLLM 快 7.70 倍、较 vLLM 快 71.7 倍），并在 20.24~s 内完成 GLM-4.7-Flash 冷启动（较 llama.cpp 快 2.51 倍）。
+\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B to ready in 735~ms with 59.6~ms parking, running 34.0$\times$ faster wake than vLLM Sleep Level 2 and 156.7$\times$ faster park than vLLM Sleep Level 1.
+% \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍；将 Qwen3.5-27B 唤醒至就绪仅需 735~ms（停放耗时 59.6~ms），唤醒较 vLLM Sleep Level 2 快 34.0 倍，停放较 vLLM Sleep Level 1 快 156.7 倍。
+On multi model serving, \sys{} matches kvcached and CUDA MPS at 100\% SLO attainment on two models, achieves 81.8\% SLO with 105.3~ms median TTFT on four models, and reaches 67.7\% attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
+% 在多模型服务上，\sys{} 在双模型负载取得 100\% SLO 达成率追平 kvcached 与 CUDA MPS，在四模型负载以 105.3~ms 中位 TTFT 取得 81.8\% 达成率，并在八模型完整 31 笔请求窗口取得 67.7\% 达成率（8 个模型中 6 个达 90\% 以上、中位 TTFT 673.8~ms），较固定放置高 22.5 个百分点且 TTFT 低 4.46 倍。
+Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving beats Linux on the identical Qwen3.5-27B Image by 12.3\% TTFT and 7.9\% TPOT, sustains 11.31~ms concurrent TPOT on GLM-4.7-Flash, and cuts Flash rate sweep TTFT to 655~ms, up to 14.83$\times$ faster than Linux baselines.
+% 直接控制 GPU 2~MiB 大页与可重放 GPU 页故障分别将 27B 的 TTFT 加速 2.56 倍与 36.2 倍；在单模型服务中，\sys{} 在完全相同的 Qwen3.5-27B Image 上较 Linux 将 TTFT 提升 12.3\%、TPOT 提升 7.9\%，在 GLM-4.7-Flash 并发下维持 11.31~ms TPOT 并将速率扫描 TTFT 压至 655~ms（较 Linux 基线最高快 14.83 倍）。
 
 This paper makes the following contributions:
 % 本文做出以下三项贡献：
 \begin{itemize}
   \item \textbf{A model native OS architecture (\S\ref{sec:design}).} We elevate Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate supporting pluggable Model Images and pure function Step Policies.
   % \textbf{模型原生操作系统架构（\S\ref{sec:design}）。} 我们将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为可复用 ring 0 基座上的一等操作系统抽象，支持可插拔模型声明与纯函数 Step 策略。
-  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 68,353 lines of Rust and 4.39~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families, with all pluggable Step Policies taking only 907 lines.
-  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 68,353 行 Rust 与 4.39~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一了 GPU 页表、可重放页故障、访问计数器、独立拷贝引擎、轮询 NVMe 队列与网络服务，其中全部可插拔 Step 策略仅需 907 行代码。
-  \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We quantify model context switches, multi model SLO attainment, hardware mechanism ablations, and single model throughput against vLLM, SGLang, Strata, llama.cpp, kvcached, Aegaeon, and ServerlessLLM.
-  % \textbf{RTX~5090 真机实证评估（\S\ref{sec:eval}）。} 我们对比 vLLM、SGLang、Strata、llama.cpp、kvcached、Aegaeon 与 ServerlessLLM，量化了模型上下文切换、多模型 SLO 达成率、硬件机制消融与单模型吞吐。
+  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 67,328 lines of Rust and 4.27~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families, with all pluggable Step Policies taking only 907 lines.
+  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 67,328 行 Rust 与 4.27~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一了 GPU 页表、可重放页故障、访问计数器、独立拷贝引擎、轮询 NVMe 队列与网络服务，其中全部可插拔 Step 策略仅需 907 行代码。
+  \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We quantify model context switches, multi model SLO attainment, hardware mechanism ablations, same Image Linux OS overhead, and single model throughput against vLLM, SGLang, Strata, llama.cpp, kvcached, CUDA MPS, Aegaeon, and ServerlessLLM.
+  % \textbf{RTX~5090 真机实证评估（\S\ref{sec:eval}）。} 我们对比 vLLM、SGLang、Strata、llama.cpp、kvcached、CUDA MPS、Aegaeon、ServerlessLLM 及同镜像 Linux 基线，量化了模型上下文切换、多模型 SLO 达成率、硬件机制消融、操作系统开销与单模型吞吐。
 \end{itemize}

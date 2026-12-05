@@ -1,19 +1,19 @@
 {
   "rq1_cold_start_s": {
-    "labels": ["27B\nModelOS", "27B\nllama.cpp", "27B\nvLLM", "Flash\nModelOS", "Flash\nllama.cpp"],
-    "values": [9.463, 36.241, 678.479, 20.241, 50.714],
-    "groups": ["modelos", "baseline_a", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["27B\nModelOS", "27B\nllama.cpp", "0.6B\nSLLM", "27B\nvLLM", "Flash\nModelOS", "Flash\nllama.cpp"],
+    "values": [9.463, 36.241, 72.866, 678.479, 20.241, 50.714],
+    "groups": ["modelos", "baseline_a", "baseline_c", "baseline_b", "modelos", "baseline_a"]
   },
   "rq1_context_switch_s": {
-    "labels": ["27B\nModelOS\nPark", "27B\nModelOS\nReady", "27B\nvLLM\nSleep2", "Flash\nModelOS\nPark", "Flash\nModelOS\nReady", "Flash\nStrata\nFresh"],
-    "values": [0.0596, 0.735, 24.962, 0.054, 0.104, 31.082],
-    "groups": ["modelos_park", "modelos", "baseline_b", "modelos_park", "modelos", "baseline_a"]
+    "labels": ["27B\nModelOS\nPark", "27B\nSleep1\nPark", "27B\nModelOS\nReady", "27B\nSleep2\nReady", "Flash\nModelOS\nReady", "Flash\nStrata\nFresh"],
+    "values": [0.0596, 10.324, 0.735, 24.962, 0.104, 31.082],
+    "groups": ["modelos_park", "baseline_c", "modelos", "baseline_b", "modelos", "baseline_a"]
   },
   "rq2_multimodel_slo_pct": {
-    "labels": ["2 Models\nModelOS", "2 Models\nkvcached", "8 Models\nModelOS", "8 Models\nFixed\nPlacement"],
-    "values": [100.0, 100.0, 67.7, 45.2],
-    "models_at_90pct": ["2/2", "2/2", "6/8", "5/8"],
-    "groups": ["modelos", "baseline_c", "modelos", "baseline_gray"]
+    "labels": ["2M\nModelOS", "2M\nkvcached", "2M\nSleep2", "4M\nModelOS", "8M\nModelOS", "8M\nFixed"],
+    "values": [100.0, 100.0, 98.5, 81.8, 67.7, 45.2],
+    "models_at_90pct": ["2/2", "2/2", "2/2", "2/4", "6/8", "5/8"],
+    "groups": ["modelos", "baseline_c", "baseline_b", "modelos", "modelos", "baseline_gray"]
   },
   "rq2_eight_model_ttft_ms": {
     "labels": ["ModelOS\nDeadline\nPolicy", "Fixed\nPlacement\nBaseline"],
@@ -26,13 +26,13 @@
     "baseline": [625.16, 8936.23, 17.68]
   },
   "rq4_agent_decode_tpot_ms": {
-    "labels": ["27B\nModelOS", "27B\nSGLang MTP", "Flash\nModelOS", "Flash\nllama.cpp"],
-    "values": [9.86, 18.21, 11.97, 106.76],
-    "groups": ["modelos", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["27B\nModelOS", "27B Linux\nSame Img", "27B\nSGLang", "Flash\nModelOS", "Flash\nllama.cpp"],
+    "values": [9.86, 10.69, 18.21, 11.97, 106.76],
+    "groups": ["modelos", "baseline_c", "baseline_b", "modelos", "baseline_a"]
   },
   "rq4_flash_sweep_ttft_ms": {
-    "labels": ["ModelOS\nFlash Sweep", "Strata\nFlash Sweep"],
-    "values": [704.3, 1190.0],
-    "groups": ["modelos", "baseline_a"]
+    "labels": ["ModelOS\n1x", "Baseline\n1x", "ModelOS\nout2x", "Strata\nout2x"],
+    "values": [655.1, 9714.2, 704.3, 1190.0],
+    "groups": ["modelos", "baseline_b", "modelos", "baseline_a"]
   }
 }

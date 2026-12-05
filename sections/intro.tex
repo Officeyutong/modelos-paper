@@ -57,10 +57,10 @@ Because compiled GPU programs are relocatable, parking releases VRAM via page ta
 % 由于已编译的 GPU 程序可重定位，停放模型通过拆除页表释放显存并保留模板，从而将模型切换转化为原生硬件上下文切换。
 We evaluate \sys{} on Intel Core Ultra 9 285K and RTX~5090 hosts running hybrid Qwen3.5-27B, oversubscribed sparse MoE GLM-4.7-Flash, and dense Qwen3-0.6B and Qwen3-8B across multiturn agent traces, rate sweeps, and arrival traces derived from Azure.
 % 我们在 Intel Core Ultra 9 285K 与 RTX~5090 主机上，跨多轮智能体轨迹、速率扫描与源自 Azure 的到达轨迹评估了混合架构 Qwen3.5-27B、超显存稀疏 MoE GLM-4.7-Flash 与稠密 Qwen3-0.6B/8B。
-\sys{} cold starts Qwen3.5-27B in 9.48~s, outperforming llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
-% \sys{} 在 9.48~s 内完成 Qwen3.5-27B 冷启动（较 llama.cpp 快 3.82 倍、较 vLLM 快 71.6 倍），并在 20.24~s 内完成 GLM-4.7-Flash 冷启动（较 llama.cpp 快 2.51 倍）。
-\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B in 781~ms.
-% \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍，并将 Qwen3.5-27B 唤醒时间压至 781~ms。
+\sys{} cold starts Qwen3.5-27B in 9.46~s, outperforming llama.cpp by 3.83$\times$ and vLLM by 71.7$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
+% \sys{} 在 9.46~s 内完成 Qwen3.5-27B 冷启动（较 llama.cpp 快 3.83 倍、较 vLLM 快 71.7 倍），并在 20.24~s 内完成 GLM-4.7-Flash 冷启动（较 llama.cpp 快 2.51 倍）。
+\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B to ready in 735~ms with 59.6~ms parking, running 34.0$\times$ faster than vLLM Sleep Level 2 at 24.96~s.
+% \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍；将 Qwen3.5-27B 唤醒至就绪仅需 735~ms（停放耗时 59.6~ms），较 24.96~s 的 vLLM Sleep Level 2 快 34.0 倍。
 On multi model serving, \sys{} matches kvcached at 100\% SLO attainment on two models with 331~ms wake latency, and reaches 67.7\% full window attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
 % 在多模型服务上，\sys{} 在双模型负载以 331~ms 唤醒延迟取得 100\% SLO 达成率追平 kvcached，并在八模型完整 31 笔请求窗口取得 67.7\% 达成率（8 个模型中 6 个达 90\% 以上、中位 TTFT 673.8~ms），较固定放置高 22.5 个百分点且 TTFT 低 4.46 倍。
 Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving sustains 9.86~ms median TPOT on Qwen3.5-27B, 11.97~ms median TPOT on GLM-4.7-Flash, and 704~ms TTFT on the GLM-4.7-Flash rate sweep, outperforming Strata by 1.69$\times$.

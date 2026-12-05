@@ -51,10 +51,10 @@ Table~\ref{tab:headline} summarizes the end to end measurements across all four 
 \toprule
 \textbf{RQ} & \textbf{Workload} & \textbf{Metric} & \textbf{\sys{}} & \textbf{Baseline} & \textbf{Outcome} \\
 \midrule
-RQ1 & 27B Cold Start & Boot to first token & \textbf{9.48~s}, resume 5.81~s & llama.cpp 36.24~s, vLLM 678.48~s & \textbf{3.82$\times$} and \textbf{71.6$\times$} faster \\
+RQ1 & 27B Cold Start & Boot to first token & \textbf{9.46~s}, resume 5.85~s & llama.cpp 36.24~s, vLLM 678.48~s & \textbf{3.83$\times$} and \textbf{71.7$\times$} faster \\
 RQ1 & Flash Cold Start & Boot to first token & \textbf{20.24~s}, resume 16.51~s & llama.cpp 50.71~s & \textbf{2.51$\times$} faster \\
 RQ1 & Flash Context Switch & Wake to ready / Park & \textbf{104~ms} / \textbf{54~ms} & Strata fresh 31.08~s & \textbf{299$\times$} faster activation \\
-RQ1 & 27B Context Switch & Ready / First token / Park & \textbf{781~ms} / 1.06~s / \textbf{57~ms}, 9,898 jobs/hr & llama.cpp 36.24~s cold, vLLM 678.48~s cold & \textbf{34.2$\times$} and \textbf{641$\times$} faster \\
+RQ1 & 27B Context Switch & Ready / First token / Park & \textbf{735~ms} / \textbf{1.02~s} / \textbf{59.6~ms}, 9,853 jobs/hr & vLLM Sleep2 24.96~s / 25.36~s / 603~ms & \textbf{34.0$\times$} ready, \textbf{24.8$\times$} token, \textbf{10.1$\times$} park \\
 \midrule
 RQ2 & Two Model Trace & SLO / Models $\ge$90\% / Wake & \textbf{100\%}, \textbf{2/2}, \textbf{331~ms} & kvcached 100\%, Aegaeon 0\%, ServerlessLLM 0\% & Matches kvcached at 100\% \\
 RQ2 & Eight Model Trace & SLO / Models $\ge$90\% / TTFT & \textbf{67.7\%}, \textbf{6/8}, \textbf{673.8~ms} & Fixed placement 45.2\%, 5/8, 3,005~ms & \textbf{+22.5~pp}, \textbf{4.46$\times$} TTFT \\
@@ -85,26 +85,28 @@ Figure~\ref{fig:rq1_cold} plots cold start latency in panel~(a) and park and wak
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_rq1_cold_switch.pdf}
-\caption{Model cold start and context switch latency on RTX~5090 plotted on a logarithmic scale for single fresh guest runs. Panel~(a) shows cold start from virtual machine launch to first token on Qwen3.5-27B and GLM-4.7-Flash. Panel~(b) shows park and wake transition latency compared against Strata fresh startup, reaching 104~ms GLM-4.7-Flash wake to ready, 299$\times$ faster than Strata.}
-% RTX~5090 上单次全新客户机的模型冷启动与上下文切换延迟（对数坐标）：子图~(a) 展示 Qwen3.5-27B 与 GLM-4.7-Flash 从虚拟机启动到首词的冷启动时间；子图~(b) 展示停放与唤醒切换延迟并对比 Strata 全新启动，GLM-4.7-Flash 唤醒就绪达 104~ms，较 Strata 快 299 倍。
+\caption{Model cold start and context switch latency on RTX~5090 plotted on a logarithmic scale for single fresh guest runs. Panel~(a) shows cold start from virtual machine launch to first token on Qwen3.5-27B and GLM-4.7-Flash. Panel~(b) shows park and wake transition latency against vLLM Sleep Level 2 on Qwen3.5-27B and Strata fresh startup on GLM-4.7-Flash, reaching 735~ms on Qwen3.5-27B, 34.0$\times$ faster than vLLM Sleep Level 2, and 104~ms on GLM-4.7-Flash, 299$\times$ faster than Strata.}
+% RTX~5090 上单次全新客户机的模型冷启动与上下文切换延迟（对数坐标）：子图~(a) 展示 Qwen3.5-27B 与 GLM-4.7-Flash 从虚拟机启动到首词的冷启动时间；子图~(b) 将 Qwen3.5-27B 与 GLM-4.7-Flash 的停放与唤醒延迟分别对比 vLLM Sleep Level 2 与 Strata 全新启动，Qwen3.5-27B 唤醒就绪达 735~ms（较 vLLM Sleep Level 2 快 34.0 倍），GLM-4.7-Flash 达 104~ms（较 Strata 快 299 倍）。
 \label{fig:rq1_cold}
 \end{figure*}
 
 Direct ring 0 boot and polled NVMe weight loading cut cold start latency sharply in Figure~\ref{fig:rq1_cold}(a).
 % 如图~\ref{fig:rq1_cold}(a) 所示，直接 ring 0 引导与轮询 NVMe 权重加载大幅压低了冷启动延迟。
-Because \sys{} boots a 4.39~MiB kernel image, streams weights directly from NVMe into OS physical memory, and patches prebuilt relocatable programs, Qwen3.5-27B reaches its first token in 9.48~s total and 5.81~s from kernel resume, beating llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$.
-% 由于 \sys{} 仅引导 4.39~MiB 内核镜像、直接从 NVMe 将权重流式读入操作系统物理内存并原地修补预构建可重定位程序，Qwen3.5-27B 总冷启动仅需 9.48~s（内核恢复起 5.81~s），较 llama.cpp 快 3.82 倍、较 vLLM 快 71.6 倍。
+Because \sys{} boots a 4.39~MiB kernel image, streams weights directly from NVMe into OS physical memory, and patches prebuilt relocatable programs, Qwen3.5-27B reaches its first token in 9.46~s total and 5.85~s from kernel resume, beating llama.cpp by 3.83$\times$ and vLLM by 71.7$\times$.
+% 由于 \sys{} 仅引导 4.39~MiB 内核镜像、直接从 NVMe 将权重流式读入操作系统物理内存并原地修补预构建可重定位程序，Qwen3.5-27B 总冷启动仅需 9.46~s（内核恢复起 5.85~s），较 llama.cpp 快 3.83 倍、较 vLLM 快 71.7 倍。
 On the larger oversubscribed GLM-4.7-Flash model, \sys{} finishes cold start in 20.24~s total and 16.51~s from kernel resume, beating llama.cpp by 2.51$\times$.
 % 在更大的超显存 GLM-4.7-Flash 模型上，\sys{} 总冷启动耗时 20.24~s（内核恢复起 16.51~s），较 llama.cpp 快 2.51 倍。
 
 Preserving compiled program templates across park and wake cycles turns multi GiB model switching into a millisecond hardware context switch in Figure~\ref{fig:rq1_cold}(b).
 % 如图~\ref{fig:rq1_cold}(b) 所示，跨停放与唤醒周期保留已编译程序模板将数十 GiB 模型切换转化为毫秒级硬件上下文切换。
-Parking either Qwen3.5-27B or GLM-4.7-Flash takes 54 to 57~ms with 0.0~ms fence stall and 1.5 to 20.6~ms GPU page table teardown.
-% 停放 Qwen3.5-27B 或 GLM-4.7-Flash 仅需 54 至 57~ms，栅栏等待 0.0~ms，GPU 页表拆除仅 1.5 至 20.6~ms。
+Parking GLM-4.7-Flash or Qwen3.5-27B takes 54 to 59.6~ms at the client, with 56.1~ms kernel park time, 0.0~ms fence stall, and 20.1~ms GPU page table teardown, running 10.1$\times$ faster than vLLM Sleep Level 2 deactivation at 603.4~ms on Qwen3.5-27B.
+% 停放 GLM-4.7-Flash 或 Qwen3.5-27B 在客户端仅耗时 54 至 59.6~ms（内核停放 56.1~ms、栅栏等待 0.0~ms、GPU 页表拆除 20.1~ms），在 Qwen3.5-27B 上较 603.4~ms 的 vLLM Sleep Level 2 停放快 10.1 倍。
 Waking GLM-4.7-Flash back to ready takes 104~ms observed at the HTTP client, comprising 102.2~ms of kernel wake work and 7.3~ms of overlapped copy engine upload, running 299$\times$ faster than bringing up Strata fresh at 31.08~s to ready.
 % 将 GLM-4.7-Flash 唤醒至就绪在 HTTP 客户端观测为 104~ms（包含 102.2~ms 内核唤醒与 7.3~ms 重叠拷贝引擎上传），较 Strata 31.08~s 的全新就绪启动快 299 倍。
-Waking Qwen3.5-27B takes 781~ms to ready, including 582~ms of pipelined copy engine upload, and 1.06~s to first token, delivering 189.6~ms post wake TTFT and 11.60~ms TPOT and supporting a derived activation throughput of 9,898 jobs per hour per GPU from measured request cycle duration.
-% 唤醒 Qwen3.5-27B 至就绪需 781~ms（含 582~ms 流水化拷贝引擎上传），首词需 1.06~s，唤醒后 TTFT 为 189.6~ms、TPOT 为 11.60~ms，按实测请求周期折算单卡每小时可支撑 9,898 次激活作业。
+Waking Qwen3.5-27B takes 735~ms to ready, including 537~ms of pipelined copy engine upload, and 1.02~s to first token, delivering 191.9~ms post wake TTFT and 11.56~ms TPOT and supporting a derived activation throughput of 9,853 jobs per hour per GPU from measured request cycle duration.
+% 唤醒 Qwen3.5-27B 至就绪需 735~ms（含 537~ms 流水化拷贝引擎上传），首词需 1.02~s，唤醒后 TTFT 为 191.9~ms、TPOT 为 11.56~ms，按实测请求周期折算单卡每小时可支撑 9,853 次激活作业。
+On the identical RTX~5090 host and Qwen3.5-27B model, vLLM Sleep Level 2 requires 24.96~s to wake ready and 25.36~s to first token, making \sys{} 34.0$\times$ faster to ready and 24.8$\times$ faster to first token.
+% 在同一 RTX~5090 主机与 Qwen3.5-27B 模型上，vLLM Sleep Level 2 唤醒至就绪需 24.96~s、至首词需 25.36~s，\sys{} 分别领先 34.0 倍与 24.8 倍。
 These measurements answer RQ1 affirmatively and validate Goal 1.
 % 这些实测结果肯定地回答了 RQ1，并验证了目标 1。
 
@@ -215,7 +217,7 @@ The complete kernel compiles to 4.39~MiB of text from 68,353 lines of Rust, incl
 % 完整内核由 68,353 行 Rust 编译为 4.39~MiB 代码段（其中可插拔 Step 策略仅占 907 行），在 8 至 20 个常驻轮询硬件上下文上运行，HTTP 快照间交付中断数为 0。
 End to end latency attribution confirms that eliminating process startup, system calls, and driver graph recapture accounts for the primary gains.
 % 端到端延迟归因证实，消除进程启动、系统调用与驱动图重录构成了主要收益来源。
-Parking stalls for 0.0~ms on fences and 1.5 to 20.6~ms on page table teardown, waking overlaps 7.3~ms of Flash copy traffic with kernel state restoration and pipelines 582~ms of 27B weight DMA across independent copy engines, and active inference steps execute directly in ring 0 with 0.1 to 1.7~ms host queue overhead.
-% 停放阶段栅栏停顿为 0.0~ms、页表拆除为 1.5 至 20.6~ms；唤醒阶段将 7.3~ms 的 Flash 拷贝与内核状态恢复重叠，并在独立拷贝引擎上流水化 582~ms 的 27B 权重 DMA；活跃推理步直接在 ring 0 执行，主机排队开销仅 0.1 至 1.7~ms。
+Parking stalls for 0.0~ms on fences and 1.5 to 20.1~ms on page table teardown, waking overlaps 7.3~ms of Flash copy traffic with kernel state restoration and pipelines 537~ms of 27B weight DMA across independent copy engines, and active inference steps execute directly in ring 0 with 0.1 to 1.7~ms host queue overhead.
+% 停放阶段栅栏停顿为 0.0~ms、页表拆除为 1.5 至 20.1~ms；唤醒阶段将 7.3~ms 的 Flash 拷贝与内核状态恢复重叠，并在独立拷贝引擎上流水化 537~ms 的 27B 权重 DMA；活跃推理步直接在 ring 0 执行，主机排队开销仅 0.1 至 1.7~ms。
 These results answer RQ4 and validate Goal 3 across dense, hybrid, and sparse MoE model families.
 % 这些结果回答了 RQ4，并在稠密、混合与稀疏 MoE 三类模型家族上验证了目标 3。

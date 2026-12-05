@@ -1,13 +1,13 @@
 {
   "rq1_cold_start_s": {
     "labels": ["27B\nModelOS", "27B\nllama.cpp", "27B\nvLLM", "Flash\nModelOS", "Flash\nllama.cpp"],
-    "values": [9.475, 36.241, 678.479, 20.241, 50.714],
+    "values": [9.463, 36.241, 678.479, 20.241, 50.714],
     "groups": ["modelos", "baseline_a", "baseline_b", "modelos", "baseline_a"]
   },
   "rq1_context_switch_s": {
-    "labels": ["27B\nPark", "27B\nWake\nReady", "27B\nWake\nToken", "Flash\nPark", "Flash\nWake\nReady", "Flash\nStrata\nFresh"],
-    "values": [0.057, 0.781, 1.059, 0.054, 0.104, 31.082],
-    "groups": ["modelos_park", "modelos", "modelos", "modelos_park", "modelos", "baseline_a"]
+    "labels": ["27B\nModelOS\nPark", "27B\nModelOS\nReady", "27B\nvLLM\nSleep2", "Flash\nModelOS\nPark", "Flash\nModelOS\nReady", "Flash\nStrata\nFresh"],
+    "values": [0.0596, 0.735, 24.962, 0.054, 0.104, 31.082],
+    "groups": ["modelos_park", "modelos", "baseline_b", "modelos_park", "modelos", "baseline_a"]
   },
   "rq2_multimodel_slo_pct": {
     "labels": ["2 Models\nModelOS", "2 Models\nkvcached", "8 Models\nModelOS", "8 Models\nFixed\nPlacement"],

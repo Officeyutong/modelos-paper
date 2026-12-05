@@ -149,7 +149,7 @@ These observations motivate the design of \sys{} (\S\ref{sec:design}).
 \midrule
 Executable & \textbf{Model Image} & Verified once at install and reused directly \\
 Process and CUDA context & \textbf{Model Instance} & Shares global VRAM with fast park and wake \\
-Process context switch & \textbf{Model Context Switch} & Swaps multi GiB models in 104 to 781~ms \\
+Process context switch & \textbf{Model Context Switch} & Swaps multi GiB models in 104 to 735~ms \\
 Anonymous 4~KiB pages & \textbf{Model Objects} & Direct 2~MiB GPU MMU, faults, and DMA \\
 User flags and heuristics & \textbf{Step Policies} & Pure functions writing global tables \\
 \bottomrule

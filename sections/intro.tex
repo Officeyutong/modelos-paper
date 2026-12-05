@@ -9,8 +9,8 @@ Because request arrivals across models are bursty and skewed, a dedicated servin
 
 Yet existing serving stacks pay tens to hundreds of seconds for model lifecycle transitions and struggle to share one GPU cleanly across models.
 % 然而，现有服务栈在模型生命周期切换上仍耗时数十至数百秒，且难以在多模型间干净地共享单卡。
-On an RTX~5090 host, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
-% 在 RTX~5090 主机上，冷启动 Qwen3.5-27B 在 llama.cpp 中需要 36.24~s、在 vLLM 中需要 678.48~s，而为 GLM-4.7-Flash 拉起 Strata 需要 31.08~s 才能就绪。
+On an RTX~5090 host, cold starting Qwen3-0.6B takes 28.54~s via Checkpoint/Restore In Userspace (CRIU)~\cite{criu} and 58.67~s in SGLang~\cite{zheng2024sglang}, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, and bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
+% 在 RTX~5090 主机上，冷启动 Qwen3-0.6B 在用户态检查点恢复（CRIU）中需要 28.54~s、在 SGLang 中需要 58.67~s，冷启动 Qwen3.5-27B 在 llama.cpp 中需要 36.24~s、在 vLLM 中需要 678.48~s，而为 GLM-4.7-Flash 拉起 Strata 需要 31.08~s 才能就绪。
 Holding idle models resident locks gigabytes of VRAM inside private process pools, whereas tearing them down triggers multi second startup stalls upon the next burst, trapping clusters between idle capacity and service level objective (SLO) violations.
 % 保持空闲模型驻留会把数 GiB 显存锁在私有进程池内，而销毁进程又会在下一次请求突发时招致数十秒启动停顿，使集群陷于算力闲置与服务等级目标（SLO）违约的两难。
 
@@ -31,8 +31,8 @@ ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~
 % ServerlessLLM、kvcached 与 Aegaeon 加速了检查点加载或跨进程 KV 共享，但仍需绕行进程边界与不透明驱动句柄。
 Strata~\cite{strata2025} offloads sparse MoE experts above Linux, yet entangles tiering heuristics across five files and 760 environment flags alongside manual kernel patching.
 % Strata 在 Linux 之上卸载稀疏 MoE 专家，但将分层启发式与驱动绕行纠缠在五个文件和 760 个环境变量开关中。
-Exokernel~\cite{engler1995exokernel} and unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} move applications closer to CPU and I/O hardware, yet retain POSIX abstractions and leave discrete GPUs behind closed vendor drivers.
-% Exokernel 与 unikernel 将应用拉近至 CPU 与 I/O 硬件，但仍保留 POSIX 抽象并将离散 GPU 留在封闭厂商驱动之后。
+Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl}, and CRIU~\cite{criu} reduce kernel crossings or snapshot POSIX processes, yet retain threads, anonymous pages, and closed vendor GPU drivers.
+% Exokernel、unikernel 与 CRIU 减少了内核穿越或对 POSIX 进程打快照，但仍保留线程、匿名页与封闭厂商 GPU 驱动。
 
 Our central thesis is that dedicated AI servers should tear down these general purpose abstractions and elevate the \textbf{model} itself to the first class OS abstraction.
 % 我们的核心论断是，专用 AI 服务器应当拆除这些通用抽象，将\textbf{模型}本身提升为操作系统的一等抽象。
@@ -49,8 +49,8 @@ First, \sys{} replaces processes and static CUDA graphs with \textbf{relocatable
 % 首先，\sys{} 用与固定虚拟地址解耦的\textbf{可重定位规范程序}替代进程与静态 CUDA 图，使停放只需拆除 GPU 页表即可回收显存并保留模板，而唤醒作为毫秒级原生\textbf{模型上下文切换}执行。
 Second, \sys{} unifies all VRAM, host RAM, and storage under one global model aware memory manager that directly drives GPU 2~MiB page tables, replayable faults, access counters, independent copy engines, and polled I/O queues beneath pluggable \textbf{Step Policies}.
 % 其次，\sys{} 将全部显存、主机内存与存储统一在单个全局模型感知内存管理器下，在可插拔 \textbf{Step 策略}之下直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎与轮询 I/O 队列。
-On RTX~5090 hosts spanning dense Qwen3, hybrid Qwen3.5-27B, and oversubscribed sparse MoE GLM-4.7-Flash, \sys{} cold starts up to 71.7$\times$ faster than Linux stacks, wakes parked models in 104 to 735~ms, 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than Strata, cuts eight model median TTFT by 4.46$\times$, gains 2.56$\times$ to 36.2$\times$ from direct GPU memory hardware, and beats Linux on the identical 27B Model Image by 13.1\% TTFT and 8.2\% TPOT while reducing runtime interrupts from 43,215 to 0.
-% 在 RTX~5090 主机上横跨稠密 Qwen3、混合 Qwen3.5-27B 与超显存稀疏 MoE GLM-4.7-Flash，\sys{} 冷启动较 Linux 栈最高快 71.7 倍，在 104 至 735~ms 内唤醒停放模型（较 vLLM Sleep Level 2 快 34.0 倍、较 Strata 快 299 倍），将八模型中位 TTFT 压低 4.46 倍，从直接 GPU 内存硬件获得 2.56 至 36.2 倍加速，并在完全相同的 27B Model Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%，同时将运行时中断从 43,215 次降至 0 次。
+On RTX~5090 hosts spanning Qwen3-0.6B/8B, hybrid Qwen3.5-27B, and sparse MoE GLM-4.7-Flash, \sys{} reclaims 31.44~GiB of usable VRAM versus 28.85~GiB in vLLM to serve 3.05$\times$ longer 48,064 token contexts, cold starts 4.1$\times$ faster than CRIU, 8.4$\times$ faster than SGLang, and up to 71.7$\times$ faster than vLLM, wakes parked models in 45.5 to 735~ms, up to 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than Strata, accelerates short requests and 128 request batches by 2.4$\times$, cuts eight model median TTFT by 4.46$\times$, and beats Linux on the identical 27B Model Image by 13.1\% TTFT and 8.2\% TPOT while reducing runtime interrupts from 43,215 to 0.
+% 在 RTX~5090 主机上横跨 Qwen3-0.6B/8B、混合 Qwen3.5-27B 与稀疏 MoE GLM-4.7-Flash，\sys{} 回收 31.44~GiB 可用显存（对比 vLLM 的 28.85~GiB）以支撑长 3.05 倍的 48,064 token 上下文，冷启动较 CRIU 快 4.1 倍、较 SGLang 快 8.4 倍、较 vLLM 最高快 71.7 倍，在 45.5 至 735~ms 内唤醒停放模型（较 vLLM Sleep Level 2 快 34.0 倍、较 Strata 快 299 倍），将短请求与 128 并发批吞吐加速 2.4 倍，将八模型中位 TTFT 压低 4.46 倍，并在完全相同的 27B Model Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%，同时将运行时中断从 43,215 次降至 0 次。
 
 This paper makes three contributions:
 % 本文做出以下三项贡献：

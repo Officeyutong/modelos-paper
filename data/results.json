@@ -1,13 +1,13 @@
 {
   "rq1_cold_start_s": {
-    "labels": ["27B\nModelOS", "27B\nllama.cpp", "0.6B\nSLLM", "27B\nvLLM", "Flash\nModelOS", "Flash\nllama.cpp"],
-    "values": [9.463, 36.241, 72.866, 678.479, 20.241, 50.714],
-    "groups": ["modelos", "baseline_a", "baseline_c", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["0.6B\nModelOS", "0.6B\nCRIU", "0.6B\nSGLang", "0.6B\nSLLM", "27B\nModelOS", "27B\nllama", "27B\nvLLM", "Flash\nModelOS", "Flash\nllama"],
+    "values": [7.00, 28.54, 58.67, 72.87, 9.46, 36.24, 678.48, 20.24, 50.71],
+    "groups": ["modelos", "baseline_gray", "baseline_b", "baseline_c", "modelos", "baseline_a", "baseline_b", "modelos", "baseline_a"]
   },
   "rq1_context_switch_s": {
-    "labels": ["27B\nModelOS\nPark", "27B\nSleep1\nPark", "27B\nModelOS\nReady", "27B\nSleep2\nReady", "Flash\nModelOS\nReady", "Flash\nStrata\nFresh"],
-    "values": [0.0596, 10.324, 0.735, 24.962, 0.104, 31.082],
-    "groups": ["modelos_park", "baseline_c", "modelos", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["0.6B\nModelOS\nWake", "0.6B\nSLLM\nPark", "27B\nModelOS\nPark", "27B\nSleep1\nPark", "27B\nModelOS\nReady", "27B\nSleep2\nReady", "Flash\nModelOS\nReady", "Flash\nStrata\nFresh"],
+    "values": [0.0455, 3.020, 0.0596, 10.324, 0.735, 24.962, 0.104, 31.082],
+    "groups": ["modelos", "baseline_c", "modelos_park", "baseline_c", "modelos", "baseline_b", "modelos", "baseline_a"]
   },
   "rq2_multimodel_slo_pct": {
     "labels": ["2M\nModelOS", "2M\nkvcached", "2M\nSleep2", "4M\nModelOS", "8M\nModelOS", "8M\nFixed"],
@@ -26,13 +26,13 @@
     "baseline": [625.16, 8936.23, 17.68]
   },
   "rq4_agent_decode_tpot_ms": {
-    "labels": ["27B\nModelOS", "27B Linux\nSame Img", "27B\nSGLang", "Flash\nModelOS", "Flash\nllama.cpp"],
-    "values": [9.86, 10.69, 18.21, 11.97, 106.76],
-    "groups": ["modelos", "baseline_c", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["0.6B 64t\nModelOS", "0.6B 64t\nSGLang", "27B\nModelOS", "27B Linux\nSame Img", "27B\nSGLang", "Flash\nModelOS", "Flash\nllama"],
+    "values": [2.28, 5.48, 9.86, 10.69, 18.21, 11.97, 106.76],
+    "groups": ["modelos", "baseline_b", "modelos", "baseline_c", "baseline_b", "modelos", "baseline_a"]
   },
   "rq4_flash_sweep_ttft_ms": {
     "labels": ["ModelOS\n1x", "Baseline\n1x", "ModelOS\nout2x", "Strata\nout2x"],
-    "values": [655.1, 9714.2, 704.3, 1190.0],
+    "values": [655.1, 9714.2, 668.8, 1190.0],
     "groups": ["modelos", "baseline_b", "modelos", "baseline_a"]
   }
 }

@@ -1,12 +1,14 @@
 \begin{abstract}
-Dedicated GPU servers run large language models, where multi model sharing and VRAM oversubscription stretch cold starts and model switches into tens of seconds.
-% 专用 GPU 服务器运行大语言模型，多模型共享与超显存负载将冷启动和模型切换拉长至数十秒。
-These stalls stem from running model serving above general purpose OS abstractions and closed GPU drivers that split model semantics from hardware control.
-% 这些停顿源于将模型服务运行在通用操作系统抽象与封闭 GPU 驱动之上，从而割裂了模型语义与硬件控制。
-We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, trusting serving on bare metal while separating reusable model native abstractions from pluggable model declarations and stateless policies.
-% 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，在裸机上直接信任模型服务，同时将可复用的模型原生抽象与可插拔的模型声明和无状态策略分离开来。
-We present \sys{}, a standalone OS that turns multi GiB model transitions into millisecond context switches and unites model semantics with direct hardware control beneath simple policies.
-% 我们提出独立操作系统 \sys{}，将数十 GiB 模型切换转化为毫秒级上下文切换，并在简洁策略之下统一模型语义与直接硬件控制。
-On RTX~5090 hosts, \sys{} cold starts Qwen3.5-27B in 9.46~s, wakes parked models 34.0$\times$ to 299$\times$ faster, sustains 100\% to 67.7\% multi model SLO, and beats Linux on the identical model image by 13.1\% TTFT and 8.2\% TPOT.
-% 在 RTX~5090 主机上，\sys{} 在 9.46~s 内冷启动 Qwen3.5-27B，将停放模型唤醒加速 34.0 至 299 倍，在多模型服务上维持 100\% 至 67.7\% SLO，并在完全相同的模型镜像上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%。
+Modern AI clusters dedicate entire GPU servers to large language models, yet multi model sharing and VRAM oversubscription stretch cold starts and model switches into tens of seconds and break latency targets.
+% 现代 AI 集群将整台 GPU 服务器专用于大语言模型，但多模型共享与超显存负载会将冷启动和模型切换拉长至数十秒并击穿延迟目标。
+These stalls stem from running model serving above processes, virtual memory pages, files, sockets, and closed GPU drivers built to isolate arbitrary programs, splitting model semantics in user space from hardware control in the kernel.
+% 这些停顿源于将模型服务运行在本为隔离任意程序而建的进程、虚拟内存页、文件、套接字与封闭 GPU 驱动之上，将用户态的模型语义与内核态的硬件控制割裂开来。
+User space serving engines, process checkpointing, and POSIX unikernels optimize parts of this stack while remaining confined behind process boundaries and closed GPU drivers.
+% 用户态推理引擎、进程检查点恢复与 POSIX unikernel 虽优化了局部环节，却仍受困于进程边界与封闭 GPU 驱动之后。
+We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, since inference runs an install time verified operator graph over passive data that lets a standalone OS tear down general purpose layers while separating a reusable model native kernel substrate from pluggable model declarations and stateless policies.
+% 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，因为推理在被动数据上执行安装期校验的算子图，使独立操作系统能够拆除通用软件层，同时将可复用模型原生内核基座与可插拔模型声明和无状态策略分离开来。
+We present \sys{}, a Rust OS that replaces processes with Model Images and Instances, pages and files with DMA placed Model Objects, and threads and sockets with polled ring 0 Steps over relocatable GPU programs and direct GPU memory and DMA control.
+% 我们提出 Rust 操作系统 \sys{}，用 Model Image 与 Instance 替代进程，用 DMA 直接放置的 Model Object 替代页与文件，并在可重定位 GPU 程序及直接 GPU 内存与 DMA 控制之上用轮询 ring 0 Step 替代线程与套接字。
+Across four model scales on RTX~5090 hosts using unchanged production GPU kernels, \sys{} reclaims 31.44~GiB of usable VRAM for 3.05$\times$ longer 48K contexts, beats Linux on the identical model image by 13.1\% TTFT and 8.2\% TPOT with 0 interrupts, speeds up cold starts by 4.1$\times$ to 71.7$\times$ and wakeups by 34$\times$ to 299$\times$, accelerates short requests and batches by 2.4$\times$, and cuts eight model TTFT by 4.46$\times$.
+% 在 RTX~5090 主机上复用未修改的生产 GPU 算子横跨四个模型规模，\sys{} 回收 31.44~GiB 可用显存以支撑长 3.05 倍的 48K 上下文，在相同模型镜像上以 0 中断较 Linux 提升 13.1\% TTFT 与 8.2\% TPOT，冷启动加速 4.1 至 71.7 倍、唤醒加速 34 至 299 倍，短请求与批吞吐加速 2.4 倍，并将八模型 TTFT 压低 4.46 倍。
 \end{abstract}

@@ -1,29 +1,11 @@
-\section{\sys{} Design}
+\section{Design}
 \label{sec:design}
 
-\sys{} replaces the general-purpose OS abstraction stack with model-native primitives unified under one ring-0 owner loop.
-Table~\ref{tab:abstractions} maps traditional OS abstractions to their \sys{} counterparts, and Figure~\ref{fig:arch} illustrates the overall architecture.
-
-\begin{table}[t]
-\centering
-\caption{Replacing general-purpose OS abstractions with model-native primitives in \sys{}.}
-\label{tab:abstractions}
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}p{2.3cm}p{5.7cm}@{}}
-\toprule
-\textbf{Traditional OS} & \textbf{\sys{} Equivalent} \\
-\midrule
-Process, thread & \textbf{Request} (or training \textbf{Job}) moving through \textbf{Steps} of \textbf{Ops}; cores run Ops assigned between Steps, with zero threads or context switches. \\
-CPU scheduler & Per-Step owner policy deciding admission, chunking, deadlines, and CPU/GPU placement from live load. \\
-Virtual memory, pages & \textbf{Model Objects} (tensors, KV blocks, experts, gradients, Programs) placed across VRAM, RAM, and NVMe; faults trigger semantic placement. \\
-Files, page cache & Object location tables over VRAM, RAM, and NVMe block extents; moves are polled DMA Ops. \\
-Sockets, softirq, TCP & Per-Request streams on a polled NIC ring with TCP, HTTP/SSE, and tokenization inside the owner loop. \\
-Interrupts, timers & Polled completion words, TSC timestamps, and \texttt{UMWAIT}/\texttt{MWAIT} when idle. \\
-Closed GPU driver & Boot-time bring-up replay; runtime owns GPU page tables, GPFIFO channels, doorbells, semaphores, and copy engines directly. \\
-\bottomrule
-\end{tabular}
-\end{table}
+\sys{} organizes bare metal model serving into two conceptual layers inside ring 0 so that reusable kernel infrastructure stays cleanly separated from serving policies and model bindings.
+Figure~\ref{fig:arch} illustrates this two layer architecture.
+The lower layer, the \textbf{\sys{} kernel substrate}, takes the place of internal Linux memory, scheduling, storage, and GPU driver subsystems, providing five reusable primitives over bare hardware.
+The upper layer, the \textbf{pluggable serving layer}, supplies declarative Model Images and stateless Step Policies that allow engineers to add new model architectures or replace scheduling and tiering policies atop the same kernel substrate.
+When an inference request arrives over the network, the polling owner core parses and tokenizes it, queries the active Step Policies for admission and memory placement tables, binds a Relocatable Canonical Program to live Model Objects in the substrate, rings the GPU doorbell, and streams generated tokens directly back to the client upon completion.
 
 \begin{figure}[t]
 \centering
@@ -31,62 +13,113 @@ Closed GPU driver & Boot-time bring-up replay; runtime owns GPU page tables, GPF
 \begin{tikzpicture}[
   font=\scriptsize,
   box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=0.58cm},
-  layer/.style={draw, dashed, rounded corners=3pt, inner sep=4pt},
   arr/.style={-{Stealth[length=4pt]}, semithick}
 ]
-% Top: Owner core
-\node[box, fill=blue!10, minimum width=7.6cm] (owner) {\textbf{Single Polling Owner Core (Ring 0, Zero Interrupts)}\\NIC/TCP/HTTP/SSE + Tokenizer $\rightarrow$ Step Builder $\rightarrow$ Doorbell \& Completion Poller};
+% Upper layer: Pluggable Serving Layer
+\node[box, fill=orange!12, minimum width=3.55cm] (policy) {\textbf{Step Policies}\\Pure Functions $\rightarrow$ Tables\\Deadline $\cdot$ Budget $\cdot$ Tiering};
+\node[box, fill=green!10, minimum width=3.85cm, right=0.20cm of policy] (images) {\textbf{Declarative Model Images}\\Dense $\cdot$ Hybrid $\cdot$ Sparse MoE\\Verified Operator Graphs};
 
-% Middle: Policy + Core Objects
-\node[box, fill=orange!12, minimum width=3.55cm, below=0.35cm of owner.south west, anchor=north west] (policy) {\textbf{Pluggable Policy Hooks}\\Pure fns between Steps\\(Deadline, Budget, Tiering)};
-\node[box, fill=green!10, minimum width=3.85cm, below=0.35cm of owner.south east, anchor=north east] (engine) {\textbf{Unified Step \& Program Engine}\\Images $\cdot$ Instances $\cdot$ Requests/Jobs\\Canonical Relocatable Programs};
+% Lower layer: Kernel Substrate
+\node[box, fill=blue!10, minimum width=7.6cm, below=0.42cm of policy.south west, anchor=north west] (owner) {\textbf{Single Ring 0 Polling Owner Core}\\Network Server and Tokenizer $\rightarrow$ Step Engine $\rightarrow$ Relocatable Canonical Programs};
+\node[box, fill=purple!8, minimum width=7.6cm, below=0.30cm of owner.south west, anchor=north west] (mem) {\textbf{Global Model Aware Memory Manager}\\Model Instances $\cdot$ Model Objects $\cdot$ 2~MiB GPU MMU, Faults, and Counters};
 
-% Memory / Object Manager
-\node[box, fill=purple!8, minimum width=7.6cm, below=0.35cm of policy.south west, anchor=north west] (mem) {\textbf{Tiered Model Object Manager (Global VRAM Budget)}\\Tensors $\cdot$ KV Blocks $\cdot$ Prefix Tree $\cdot$ MoE Experts $\cdot$ 2~MiB GPU MMU + Faults + Counters};
+% Dashed boundaries
+\begin{scope}[on background layer]
+  \node[draw=orange!70!black, dashed, rounded corners=3pt, inner sep=4pt, fit=(policy)(images), label={[font=\scriptsize, anchor=north east, yshift=11pt]north east:\textbf{Pluggable Serving Layer}}] (upperbox) {};
+  \node[draw=blue!70!black, dashed, rounded corners=3pt, inner sep=4pt, fit=(owner)(mem), label={[font=\scriptsize, anchor=north east, yshift=11pt]north east:\textbf{Kernel Substrate, Ring 0}}] (lowerbox) {};
+\end{scope}
 
 % Hardware row
-\node[box, fill=gray!12, minimum width=1.78cm, below=0.38cm of mem.south west, anchor=north west] (gpu) {\textbf{GPU Compute}\\GPFIFO / QMD\\Runlists / Sem};
-\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of gpu] (ce) {\textbf{Multi-CE}\\Async DMA\\Copy Engines};
+\node[box, fill=gray!12, minimum width=1.78cm, below=0.45cm of mem.south west, anchor=north west] (gpu) {\textbf{GPU Compute}\\Command Rings\\Priority Queues};
+\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of gpu] (ce) {\textbf{Copy Engines}\\Async DMA\\Overlapped I/O};
 \node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of ce] (cpu) {\textbf{CPU Workers}\\Polled Rings\\MoE Experts};
-\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of cpu] (io) {\textbf{NVMe + NIC}\\Polled Queues\\No Page Cache};
+\node[box, fill=gray!12, minimum width=1.78cm, right=0.14cm of cpu] (io) {\textbf{NVMe and Network}\\Polled Queues\\Direct Extents};
 
-\draw[arr] (owner.south -| policy) -- (policy.north);
-\draw[arr] (policy.east) -- node[above, font=\tiny]{tables} (engine.west);
-\draw[arr] (owner.south -| engine) -- (engine.north);
-\draw[arr] (engine.south) -- (mem.north -| engine);
-\draw[arr] (policy.south) -- (mem.north -| policy);
+\draw[arr] (policy.south) -- node[right, font=\scriptsize]{tables} (owner.north -| policy);
+\draw[arr] (images.south) -- node[right, font=\scriptsize]{recipes} (owner.north -| images);
+\draw[arr] (owner.south) -- (mem.north);
 \draw[arr] (mem.south -| gpu) -- (gpu.north);
 \draw[arr] (mem.south -| ce) -- (ce.north);
 \draw[arr] (mem.south -| cpu) -- (cpu.north);
 \draw[arr] (mem.south -| io) -- (io.north);
 \end{tikzpicture}%
 }
-\caption{\sys{} architecture. One polling owner core runs network I/O, policy hooks, unified Step construction, and direct device submission across GPU compute, copy engines, CPU workers, NVMe, and NIC.}
+\caption{\sys{} two layer architecture inside ring 0. Pluggable Step Policies and declarative Model Images sit atop a reusable model native kernel substrate that drives GPU compute, copy engines, CPU workers, NVMe storage, and network rings directly.}
 \label{fig:arch}
 \end{figure}
 
-\subsection{Core Objects and Execution Model}
+Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
+(1)~\textbf{Goal 1, fast model context switches}, which reduces model cold start, parking, and activation from tens of seconds to milliseconds by decoupling command streams compiled for the GPU from fixed virtual addresses;
+(2)~\textbf{Goal 2, global model aware memory and simple policies}, which coordinates VRAM, host RAM, and NVMe across all models through direct hardware mechanisms controlled by stateless policies; and
+(3)~\textbf{Goal 3, unified multi architecture execution}, which serves dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.
 
-\sys{} organizes all serving and training state around five first-class objects:
-\begin{itemize}
-  \item \textbf{Image:} An immutable bundle containing compiled GPU/CPU kernels, compute-graph recipes, model weights, tokenizer metadata, and initial placement layouts. Adding a new model is purely data---no OS rebuild is required.
-  \item \textbf{Instance:} A live instantiation of an Image whose active placement, resident programs, KV allocations, and assigned cores evolve dynamically with load. An Instance can be parked (freeing VRAM while retaining RAM/NVMe state and compiled program templates) and woken in tens to hundreds of milliseconds.
-  \item \textbf{Request / Job:} The unit of admission, token-budget scheduling, KV/state ownership, and cancellation. \emph{Requests} unify prefill, decode, prefix reuse, and speculative decoding under a single rule: \emph{tokens catching up} (computed tokens vs.\ speculative frontier). Training \emph{Jobs} share the same Step and ticket mechanism for forward, backward, and optimizer rounds.
-  \item \textbf{Model Object:} Tensors, KV blocks, prefix snapshots, MoE expert blobs, gradients, and Program buffers. Every object has an explicit current tier (VRAM, RAM, or NVMe extents) managed under one global VRAM budget.
-  \item \textbf{Step and Canonical Program:} Each round, the owner builds a \emph{Step} as a dependency graph of \emph{Ops} (GPU launches, CPU worker slices, DMA moves, network frames). GPU launches are represented as \emph{Canonical Programs}---relocatable pushbuffer templates produced either by graph composition or capture import---allowing the owner to patch addresses and arguments in place without re-capturing CUDA graphs or calling a driver.
-\end{itemize}
+\subsection{Install Time Verification and Substrate Primitives}
 
-\subsection{Single Execution Path and Activation as a Step}
+General purpose operating systems enforce process and user kernel isolation because arbitrary programs execute untrusted instructions with unpredictable control flow.
+Large models exhibit a structured execution pattern where every inference pass follows a fixed compute graph over a small set of operator kernels verified at install time, whereas weights, KV caches, activations, and prompts are passive data.
+Auditing a model bundle once at installation preserves control flow and memory safety across requests, enabling a dedicated bare metal host to unify model semantics and hardware control inside ring 0.
 
-A central design rule in \sys{} is \emph{one execution path} for all workloads and lifecycle transitions.
-Activating a parked or cold model is itself just a Step composed of polled NVMe reads, multi-CE DMA uploads, and 2~MiB GPU page-table updates---driven through the exact same \texttt{StepTicket} post/poll/complete engine used for inference Steps.
-By retaining compiled Program templates and relocation layouts across park/wake transitions and coalescing state transfers into pipelined copy-engine chunks, activation avoids both driver re-initialization and graph re-capture.
+The \sys{} kernel substrate exposes five reusable primitives on which serving systems are built.
+A \textbf{Model Image} is an immutable bundle carrying operator kernels verified at install time, compute graph recipes, weight layouts, and tokenizer metadata, so deploying a new model family requires only declarative data.
+A \textbf{Model Instance} represents a live instantiation of an Image whose active memory placement, resident programs, and worker assignments adapt dynamically to load, supporting fast parking and waking.
+A \textbf{Request} serves as the unit of admission, token budget scheduling, and KV ownership, unifying prefill, decode, prefix reuse, and speculative decoding under a single progress rule that tracks computed tokens catching up to the speculative frontier.
+A \textbf{Model Object} represents a typed memory unit, such as a tensor, KV block, prefix snapshot, MoE expert slab, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe block extents.
+Finally, a \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.
+Together, these five primitives replace internal Linux memory, scheduling, and driver structures with reusable abstractions tailored to model serving.
 
-\subsection{Dynamic Policy Hooks and Hardware Integration}
+\subsection{Relocatable Programs and Model Context Switches}
 
-Between Steps, the owner invokes pluggable policy hooks compiled against a narrow ABI (\texttt{os/policy-abi}):
-\begin{itemize}
-  \item \textbf{Two-level admission \& deadline ordering:} Level~1 reserves capacity (active models and memory reservations under the global VRAM budget); Level~2 allocates per-Step row budgets across prefill chunks, decode tokens, and speculation drafts, prioritizing urgent token deadlines ahead of static phase preferences.
-  \item \textbf{Demand-driven memory tiering:} When a Request touches an unmapped KV block or cold MoE expert, \sys{} can either proactively prefetch via copy engines or trap replayable GPU page faults directly into the semantic placement path, reclaiming idle saved prefixes before evicting warm objects. Hardware access counters continuously feed hot/cold heat back to the placement policy without software instrumentation overhead.
-  \item \textbf{Hybrid CPU-GPU execution:} For sparse MoE models exceeding VRAM (e.g., GLM-4.7-Flash), router outputs are consumed immediately in the owner loop; resident experts stay in VRAM with reused FFN quantization, while cold experts either stream via dedicated copy engines or dispatch over lock-free descriptor rings to polling CPU worker cores.
-\end{itemize}
+User space engines incur tens to hundreds of seconds on cold start and model switching because they treat activation as process creation paired with CUDA graph capture tied to fixed virtual addresses.
+\sys{} resolves this bottleneck by enforcing one execution path for both inference rounds and model lifecycle transitions.
+Every GPU launch sequence, whether composed from compute graphs or imported from boot captures, compiles into a \textbf{Relocatable Canonical Program} indexed by batch geometry.
+Explicit relocation metadata separates immutable operator command streams from live tensor, KV, and metadata addresses, so the owner core patches live addresses in place before submitting a Step.
+
+Because compiled program templates remain independent of transient physical placement, parking an active Model Instance tears down its GPU page table mappings to reclaim VRAM immediately while preserving host RAM weight state and compiled program templates.
+Waking a parked Instance executes as an ordinary kernel Step composed of polled storage reads, pipelined multi engine DMA transfers, and GPU page table updates through the identical scheduling and completion machinery used for token generation.
+Model transitions therefore operate as native OS context switches that preserve compiled programs across switches and fulfill Goal 1.
+
+\subsection{Global Memory Tiers and Hardware Mechanisms}
+
+Splitting memory control between a semantically blind OS and a hardware blind user space engine forces redundant staging copies and coarse cross process eviction.
+\sys{} consolidates all physical VRAM, host RAM, and NVMe extents across all active and parked Instances under one global memory manager.
+Because the kernel substrate owns the GPU MMU and device queues directly, semantic placement policies drive ten hardware mechanisms summarized in Table~\ref{tab:os_mechanisms}.
+
+\begin{table}[t]
+\centering
+\caption{Hardware mechanisms controlled directly by the \sys{} kernel substrate in ring 0 and their semantic roles.}
+\label{tab:os_mechanisms}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.95cm} >{\raggedright\arraybackslash}p{5.05cm} @{}}
+\toprule
+\textbf{Hardware Mechanism} & \textbf{Model Native Role in \sys{}} \\
+\midrule
+GPU 2~MiB large pages & Shrink weight and KV translation lookaside buffer (TLB) footprint across multi GiB models \\
+GPU replayable page faults & Demand place KV extents and cold objects on first touch \\
+GPU access counters & Hardware hot and cold telemetry for KV blocks and experts \\
+Multiple copy engines & Independent DMA runlists overlapping transfers with compute \\
+Device semaphores & Direct hardware synchronization across compute and copy queues \\
+Runlist priorities & Preempt background work for latency sensitive requests \\
+Direct GPU doorbells & Immediate launch submission directly from the owner loop \\
+Physical memory layout & Direct Image physical mapping for weight loading \\
+Polled NVMe queues & Direct block extent storage reads into physical memory \\
+CPU address waits & Low power idle waits on hardware completion memory words \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+When a request references a cold KV extent or MoE expert, \sys{} keeps cold blocks resident in host RAM until hardware access counters justify VRAM promotion, or traps replayable GPU page faults directly into semantic placement on first touch.
+Under memory pressure, the global allocator reclaims idle prefix snapshots before evicting active model objects, ensuring that hardware telemetry and page tables act directly on model semantics to satisfy Goal 2.
+
+\subsection{Step Policies and Multi Architecture Execution}
+
+User space LLM servers entangle scheduling and tiering heuristics with driver workarounds, accumulating hundreds of configuration flags that break across model architectures.
+In \sys{}, combining workload semantics with direct hardware control makes serving policies simultaneously simpler and more effective.
+Between Steps, the owner core invokes pluggable Step Policies implemented as stateless pure functions.
+Each policy reads global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact decision tables specifying model residency, admission counts, token row budgets, and memory tier placements.
+Kernel substrate mechanisms execute those tables mechanically.
+
+Two tier scheduling coordinates both multi model and single model load.
+Residency scheduling manages model placement and global VRAM reservations across Instances, holding pending wake placements cleanly while host RAM admission completes.
+Step budget scheduling assigns per Step row budgets across prefill chunks, decode tokens, and speculative drafts, ordering urgent request deadlines ahead of static prefill or decode phase preferences.
+Because the Step engine, relocatable programs, and global memory manager stay uniform across model architectures, dense transformers, hybrid recurrent attention models with speculative decoding, and oversubscribed sparse MoE models with hybrid CPU and GPU expert execution all run on the identical kernel substrate, satisfying Goal 3.

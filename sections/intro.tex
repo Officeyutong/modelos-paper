@@ -1,42 +1,44 @@
 \section{Introduction}
 \label{sec:intro}
 
-Serving large language models (LLMs) has become a primary datacenter workload, spanning dense, hybrid recurrent-attention, and sparse Mixture-of-Experts (MoE) architectures across multi-tenant, multi-model deployments.
-Despite their scale, today's serving engines---such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Strata~\cite{strata2025}, and ServerlessLLM~\cite{fu2024serverlessllm}---still execute as ordinary user-space processes layered atop Linux, POSIX abstractions, and closed vendor GPU drivers.
+Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs).
+Production fleets host diverse architectures on identical hardware, spanning dense transformers, hybrid recurrent attention models with speculative decoding, and sparse Mixture of Experts (MoE) models whose parameters exceed the video random access memory (VRAM) of one GPU.
+Because request arrivals across models are bursty and skewed in agentic and multitenant deployments, a serving host must continuously load, park, wake, and multiplex gigabyte scale models while meeting strict targets for time to first token (TTFT) and time per output token (TPOT).
 
-This layering fractures resource management into two half-blind control planes.
-The general-purpose operating system controls physical memory, page tables, DMA copy engines, NVMe queues, and network rings, yet sees only anonymous virtual memory pages, opaque file descriptors, and threads.
-Conversely, the user-space serving engine knows every tensor, KV-cache block, prefix tree node, and dynamically routed MoE expert, yet has no direct control over physical placement, GPU page tables, copy-engine runlists, or device doorbells.
-To bridge this gap, user-space engines rebuild private allocators, schedulers, memory tiers, pinned staging buffers, and static CUDA graph caches inside each process---while still paying for the general-purpose stack underneath.
-As a result, cold-starting a 27B model on vLLM takes over 678~s, activating a sparse MoE server takes over 31~s, and coordinating memory across co-located models stalls at process boundaries.
+However, elastic model multiplexing and oversubscribed MoE serving expose severe lifecycle and memory latency on existing serving stacks.
+On an RTX~5090 host, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
+When multiple models share one GPU, holding idle models resident locks gigabytes of VRAM inside private pools, whereas tearing down a server triggers tens of seconds of startup delay upon the next burst.
+Multi model clusters therefore face a sharp tradeoff between idle GPU capacity and frequent service level objective (SLO) violations.
 
-\paragraph{Key insight: the user/kernel boundary can go.}
-The traditional boundary between user mode and kernel mode exists to isolate arbitrary, untrusted machine code.
-A large model workload is fundamentally different: execution is defined by a compute graph over a fixed set of compiled operators, while weights, KV states, and prompts are passive data.
-The model \emph{Image} that carries the compute graph and operator kernels is verified once upon installation.
-Even corrupted or adversarial weights can only alter numerical outputs produced by those fixed operators; they cannot corrupt kernel control flow or memory safety.
-Consequently, the workload does not need hardware privilege isolation per process, and tearing down the user/kernel boundary lets a single runtime hold \emph{both} full model semantics and direct hardware control.
+The root cause is the boundary between user space serving engines and a general purpose OS paired with a closed GPU driver.
+While layered resource management is common across managed runtimes, discrete GPU serving suffers from an acute semantic and hardware split.
+Linux and the vendor GPU driver own physical RAM and VRAM frames, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, independent copy engine runlists, and NVMe queues, yet operate only on processes, anonymous 4~KiB pages, and opaque CUDA contexts.
+User space engines understand tensors, key value (KV) cache blocks, prefix trees, and routed MoE experts, yet submit work through static CUDA graphs pinned to process virtual addresses and driver managed streams.
 
-\paragraph{Policy and mechanism separation, realized.}
-When the OS itself understands model objects and owns every device, serving policies become simultaneously \emph{simpler} and \emph{more powerful} than those inside Linux-based LLM servers.
-In user-space servers, policy is entangled with workarounds for missing OS control---for example, Strata exposes 760 environment flags across five tiering files alongside kernel-patching and graph-LRU logic, while SGLang maintains nine \texttt{ForwardMode} variants with fixed scheduler enums.
-In \sys{}, mechanisms live in the kernel and consume tables; policies are pure functions run between execution Steps that inspect global hardware and workload state and write updated tables.
-This single change yields three structural advantages:
-\begin{enumerate}
-  \item \textbf{Global scope (RQ1):} One kernel manages all models, requests, and tiers under a single VRAM budget, enabling deadline-aware admission and dynamic park/wake across co-located models without cross-process barriers.
-  \item \textbf{Cheaper decisions (RQ2):} Direct physical layout, canonical relocatable GPU programs, and polled DMA turn model cold starts, parking, and activation into first-class kernel Steps---dropping 27B cold start to 9.48~s and Flash activation to 104~ms.
-  \item \textbf{OS-only hardware mechanisms (RQ3):} \sys{} directly drives hardware mechanisms inaccessible or opaque to user-space engines---replayable GPU page faults, GPU access counters, 2~MiB GPU large pages, device semaphores, runlist priorities and compute preemption, multiple independent copy engines, polled NVMe queues, and CPU memory-address waits (\texttt{UMWAIT}/\texttt{MWAIT}).
-\end{enumerate}
+Existing systems improve parts of this stack while remaining bounded by process or POSIX abstractions.
+vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sglang} introduce paged KV management, radix prefix caching, and sleep modes, yet sleep states remain confined within single process CUDA contexts and static graphs require recapture when virtual layouts or shapes shift.
+ServerlessLLM~\cite{fu2024serverlessllm} accelerates checkpoint loading over host storage, and kvcached~\cite{kvcached} and Aegaeon~\cite{aegaeon2025} coordinate virtual memory mappings across colocated processes, yet all three still negotiate through closed driver handles and process boundaries.
+Strata~\cite{strata2025} offloads sparse MoE experts above Linux, yet scatters tiering heuristics across five files and 760 environment flags alongside manual kernel patching.
+Exokernel~\cite{engler1995exokernel} and unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} reduce kernel crossing costs and expose raw CPU or I/O primitives, yet preserve POSIX oriented abstractions and leave discrete GPUs behind closed vendor drivers.
 
-\paragraph{System and results.}
-We design and implement \sys{} in 68,955 lines of production Rust (4.39~MiB compiled kernel \texttt{.text}), booting directly into ring~0 without Linux running before or beside it.
-A single polling owner core drives the GPU GPFIFO doorbells, CPU worker rings, NVMe queues, and NIC rings---including TCP, HTTP/SSE, and tokenization---with zero runtime interrupts or context switches.
-Crucially, \sys{} is model-agnostic: dense models (Qwen3-0.6B/8B), hybrid GDN-attention models (Qwen3.5-27B NVFP4), sparse MoE models with CPU-GPU expert offloading (GLM-4.7-Flash), and training jobs all run on the same Step engine and canonical Program abstraction.
+We ask how fast LLM serving becomes when a dedicated GPU host trusts serving directly on bare metal inside a standalone operating system.
+We observe that large models belong to a uniquely structured computational regime where every pass executes a fixed compute graph over compiled GPU and CPU operators, whereas weights, KV blocks, activations, and prompts are passive data.
+Verifying the operator bundle once at installation preserves control flow and memory safety across requests, enabling a bare metal OS written in Rust to own both model semantics and GPU hardware directly.
+Crucially, even inside ring 0, separating the system into two conceptual layers preserves extensibility, placing a reusable model native kernel substrate below pluggable model declarations and stateless serving policies.
 
-On real agent and multi-model traces on an RTX~5090 host, our live measurements show:
+We present \sys{}, a standalone bare metal operating system built in 68,844 lines of Rust and compiling to 4.39~MiB of kernel text.
+The kernel substrate replaces Linux internal memory, scheduling, storage, and driver subsystems with five reusable abstractions, namely Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs.
+One ring 0 polling owner core integrates network TCP and HTTP Server Sent Events (SSE) serving, tokenization, Step Policies, direct GPU doorbell submission, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, asynchronous direct memory access (DMA) across independent copy engines, and polled NVMe queues with 0 runtime interrupts.
+Because compiled GPU programs are relocatable, parking releases VRAM via page table teardown while retaining compiled templates, turning model switching into a native hardware context switch.
+We evaluate \sys{} on Intel Core Ultra 9 285K and RTX~5090 hosts running hybrid Qwen3.5-27B, oversubscribed sparse MoE GLM-4.7-Flash, and dense Qwen3-0.6B and Qwen3-8B across multiturn agent traces, rate sweeps, and arrival traces derived from Azure.
+\sys{} cold starts Qwen3.5-27B in 9.48~s, outperforming llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
+\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B in 781~ms.
+On multi model serving, \sys{} matches kvcached at 100\% SLO attainment on two models with 331~ms wake latency, and reaches 67.7\% full window attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
+Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving sustains 9.86~ms median TPOT on Qwen3.5-27B, 11.97~ms median TPOT on GLM-4.7-Flash, and 704~ms TTFT on the GLM-4.7-Flash rate sweep, outperforming Strata by 1.69$\times$.
+
+This paper makes the following contributions:
 \begin{itemize}
-  \item \textbf{Cold start and activation (RQ2):} 9.48~s cold start for 27B (3.82$\times$ faster than llama.cpp, 71.6$\times$ faster than vLLM) and 20.24~s for Flash (2.51$\times$ faster than llama.cpp); 104~ms Flash wake-to-ready (299$\times$ faster than Strata fresh start) and 781~ms 27B activation with 54--57~ms park latency.
-  \item \textbf{Multi-model serving (RQ1):} On 8-model serving (\texttt{rate=0.125}), \sys{} reaches 77.4\% peak SLO attainment and 67.7\% full-window attainment with 6/8 models $\ge$90\% SLO and 673.8~ms median TTFT---outperforming fixed-placement serving (45.2\% SLO, 3,005~ms TTFT) by +22.5--32.2 percentage points and 4.46$\times$ lower TTFT.
-  \item \textbf{OS-only mechanisms (RQ3):} Enabling 2~MiB GPU large pages cuts 27B TTFT by 2.56$\times$ and TPOT by 1.39$\times$; replayable GPU faults cut TTFT by 36.2$\times$ over non-faulted fallback; independent copy-engine overlap cuts combined copy+compute time from 31.97~ms to 20.00~ms.
-  \item \textbf{Single-model floor and OS cost (RQ4/RQ5):} \sys{} sustains 9.86~ms median TPOT on 27B AgentX (1.85$\times$ faster than SGLang MTP without HiCache), 11.97~ms on Flash AgentX (8.9$\times$ faster than llama.cpp), 53.0~ms warm TTFT / 10.81~ms TPOT on W2 27B, and 704~ms TTFT on W2 Flash (1.69$\times$ faster than Strata on the same window), while incurring zero host interrupts. We also candidly report where specialized baselines still lead (e.g., SGLang MTP+HiCache on 27B prefill/MTP and Strata on steady-state Flash decode) and where external baseline measurements remain in progress.
+  \item \textbf{A two layer bare metal OS architecture (\S\ref{sec:design}).} We separate a reusable model native kernel substrate from pluggable Model Images and pure function Step Policies, replacing process and CUDA context abstractions with Model Instances, Model Objects, Steps, and Relocatable Canonical Programs.
+  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 68,844 lines of Rust and 4.39~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families.
+  \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We quantify model context switches, multi model SLO attainment, hardware mechanism ablations, and single model throughput against vLLM, SGLang, Strata, llama.cpp, kvcached, Aegaeon, and ServerlessLLM.
 \end{itemize}

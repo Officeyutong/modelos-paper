@@ -1,37 +1,58 @@
-\section{Motivation: What LLM Serving Pays for the General-Purpose Stack}
+\section{Motivation}
 \label{sec:motivation}
 
-To understand why incremental user-space optimizations stall, we examine what today's LLM servers pay for running on Linux and closed GPU drivers, and why building cross-model and tiered-memory abstractions on top of existing OS interfaces hits structural walls.
+When a single dense model runs exclusively on one GPU for hours, general purpose OS abstractions stay off the critical path because startup happens once and one process owns all VRAM.
+Elastic multi model multiplexing and oversubscribed MoE serving invert this workload pattern, requiring tens of gigabytes of model state to transition across VRAM, host RAM, and NVMe in milliseconds.
+Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles.
 
-\subsection{The Tax of General-Purpose Abstractions}
+\subsection{Heavyweight Process Lifecycle and Static Graphs}
 
-Every major operation in model serving traverses multiple general-purpose layers that were designed for time-shared, mutually untrusted processes rather than graph-structured tensor execution:
+On Linux, each model server binds to an OS process and a heavyweight CUDA driver context holding private memory pools, driver modules, and CUDA graphs specialized for fixed shapes.
+Starting or switching a model traverses the virtual file system (VFS), the Linux page cache, pinned host staging buffers, GPU allocator initialization, and graph capture.
+On our RTX~5090 testbed, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh takes 31.08~s to ready and 31.82~s to first token.
+Even for a 0.6B model, Checkpoint/Restore In Userspace (CRIU)~\cite{criu} takes 28.54~s and SGLang~\cite{zheng2024sglang} takes 58.67~s.
 
-\paragraph{Startup and weight loading (M1).}
-Starting a modern serving process requires initializing the CUDA driver context, mapping weight files through VFS and the Linux page cache, staging weights through pinned host buffers, allocating fragmented GPU memory pools, and capturing dozens of shape-specialized CUDA graphs.
-On our RTX~5090 testbed, cold-starting Qwen3.5-27B takes 36.24~s in llama.cpp and 678.48~s in vLLM; cold-starting GLM-4.7-Flash takes 50.71~s in llama.cpp, and bringing up Strata fresh takes 31.08~s to ready (31.82~s to first token).
-Even on a tiny 0.6B model, CRIU checkpoint/restore takes 28.54~s and SGLang takes 58.67~s.
-Pinned host staging and redundant copies alone can consume over 100~s on large models when weights already reside on fast NVMe storage.
+This startup wall extends beyond Python initialization.
+Native C++ engines such as llama.cpp and Strata still spend tens of seconds because driver contexts, physical weight layouts, and command buffers captured by the driver are coupled to process virtual addresses.
+CUDA graphs embed virtual addresses inside captured command buffers, so parking a model, changing its physical placement, or serving a new batch geometry forces graph recapture or fragile user space graph caches.
+Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to CUDA contexts scoped to one process that cannot share scratch arenas or KV slabs globally across models.
 
-\paragraph{Multi-model idle waste and memory fragmentation (M2, M3).}
-Real multi-model deployments exhibit bursty, skewed request arrivals across models.
-Keeping models resident in separate processes locks gigabytes of VRAM in idle private pools; conversely, tearing down a process to reclaim VRAM forces tens of seconds of cold-start penalty when traffic returns.
-Sleep modes (e.g., vLLM Sleep Level~1/2) reduce teardown cost but remain confined inside single-process driver contexts, unable to dynamically share KV blocks, scratch arenas, or expert caches across models under one global budget.
+\subsection{Split Memory Control and User Space Emulation}
 
-\paragraph{Opaque driver memory management (M4).}
-When models exceed VRAM (such as sparse MoE offloading or long-context KV spilling), user-space engines face an unpalatable choice: either rely on NVIDIA Unified Virtual Memory (UVM), whose page-fault migration policy sits inside the closed driver with no knowledge of layer order or router decisions, or hand-code synchronous staging buffers and manual DMA copies through CUDA streams that serialize against driver launch overhead.
+When multiple models contend for VRAM or when a sparse MoE model exceeds 32~GiB VRAM, conventional stacks fracture memory management across two mutually blind layers.
+Linux and the closed GPU driver control physical RAM and VRAM frames, GPU page tables, 2~MiB mappings, hardware access counters, replayable page faults, and copy engine runlists, yet observe only anonymous pages, file descriptors, and opaque streams.
+Enabling NVIDIA Unified Virtual Memory delegates fault migration to a closed driver that knows nothing about layer execution order, KV block lifetimes, or MoE router outputs.
 
-\subsection{Why Building on Top of Linux Is Hard}
+Conversely, user space serving engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, replayable faults, or copy engine runlists.
+Engines therefore reimplement partial memory managers and schedulers in user space.
+For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used (LRU) graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.
+Across processes, process isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown.
+Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} improve checkpoint loading or cross process KV sharing, yet must still wrap opaque driver handles and process scoped CUDA contexts.
 
-A natural question is: \emph{why not extend vLLM, SGLang, or Strata on Linux instead of building a new OS?}
-Every workaround on top of Linux hits four concrete boundaries:
+\subsection{Exokernels, Unikernels, and Kernel Modules}
 
-\begin{enumerate}
-  \item \textbf{Closed driver control plane.} CUDA graph updates, conditional nodes, UVM faults, and MPS exist, but GPU page-table layout, 2~MiB physical mapping placement, hardware access counters, replayable fault handlers, and independent copy-engine runlists remain locked behind the vendor driver. A user-space server cannot drive UVM's fault policy with semantic knowledge of which KV block or expert is needed next.
-  \item \textbf{Process lifetime and memory boundaries.} Process-level isolation turns multi-model VRAM sharing into expensive IPC or coarse process stop/restart. Even systems like kvcached~\cite{kvcached} or ServerlessLLM~\cite{fu2024serverlessllm} must work around virtual-memory driver handles and process-scoped CUDA contexts.
-  \item \textbf{Static shape capture.} To avoid per-kernel driver launch overhead, user-space engines capture static CUDA graphs per batch shape, paying high capture latency and graph memory overhead while still breaking whenever dynamic routing, chunked prefill, or speculative decode changes the active shape.
-  \item \textbf{Tangled policy and mechanism.} Because the OS lacks model semantics, serving engines hard-wire policy heuristics directly into driver workarounds. For instance, Strata spreads tiering logic across five files controlled by 760 environment knobs with manual kernel patching and graph LRU caches, and SGLang encodes nine distinct \texttt{ForwardMode} paths with fixed scheduling enums.
-\end{enumerate}
+Three established OS directions approach parts of this gap without resolving the GPU serving boundary.
+Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw hardware to untrusted user libraries, yet target general purpose CPU, disk, and network multiplexing rather than unified GPU MMU and multi GiB tensor lifecycles.
+Unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} link a POSIX application and kernel into ring 0 to remove system call overhead, yet retain threads, anonymous pages, and closed GPU drivers that remain blind to model objects.
+Extending Linux with a kernel module over open GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU while user space engines retain CUDA contexts and CUDA graphs pinned to virtual addresses across an ioctl boundary.
+Table~\ref{tab:paradigm} contrasts conventional Linux internal subsystems against the reusable model native substrate introduced by \sys{}.
+These observations motivate the design of \sys{} (\S\ref{sec:design}).
 
-Where user-space solutions \emph{are} effective---for example, SGLang's HiCache radix prefix cache and MTP speculative decoding on a single resident 27B model, or kvcached on two small resident models---we evaluate them directly and report their advantage honestly in \S\ref{sec:eval}.
-Our goal is not to deny user-space optimizations, but to show what becomes possible when the OS itself provides model-native mechanisms.
+\begin{table}[t]
+\centering
+\caption{Comparison between Linux internal subsystems and the reusable model native kernel substrate in \sys{}.}
+\label{tab:paradigm}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{3.0cm} @{}}
+\toprule
+\textbf{Linux and GPU Internals} & \textbf{\sys{} Substrate} & \textbf{Structural Advantage} \\
+\midrule
+Executable loader & \textbf{Model Image} & Verified once at install and reused directly \\
+Process and CUDA context & \textbf{Model Instance} & Shares global VRAM with fast park and wake \\
+Process context switch & \textbf{Model Context Switch} & Swaps multi GiB models in 104 to 781~ms \\
+Kernel mm and 4~KiB pages & \textbf{Model Objects} & Direct 2~MiB GPU MMU, faults, and DMA \\
+User flags and heuristics & \textbf{Step Policies} & Pure functions writing global tables \\
+\bottomrule
+\end{tabular}
+\end{table}

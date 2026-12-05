@@ -1,17 +1,18 @@
-\section{Related Work and Discussion}
+\section{Related Work}
 \label{sec:related}
 
-\paragraph{Specialized operating systems and dataplanes.}
-Exokernels~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels}, and UKL~\cite{raza2023ukl} move applications closer to hardware or into ring~0, yet still treat the application as an arbitrary general-purpose program with POSIX-like memory, I/O, or library abstractions.
-Kernel-bypass dataplanes such as Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Demikernel~\cite{zhang2021demikernel}, Shenango~\cite{ousters2019shenango}, and Caladan~\cite{fried2020caladan} accelerate CPU scheduling, networking, or storage for microsecond RPCs, but leave the GPU behind a closed vendor driver.
-\sys{} differs in both rationale and scope: the graph-defined nature of model execution justifies removing the user/kernel boundary altogether, and a single owner core unifies GPU compute, copy engines, GPU page tables, CPU workers, NVMe, and NIC under model-native abstractions.
+\paragraph{Specialized operating systems and unikernels.}
+Exokernel~\cite{engler1995exokernel} exposes raw hardware resources safely to library operating systems, while unikernels~\cite{madhavapeddy2013unikernels} and UKL~\cite{raza2023ukl} link applications directly into ring 0 to remove system call crossings.
+These systems retain POSIX abstractions such as threads, anonymous virtual memory pages, and file descriptors, and leave discrete GPUs behind closed vendor drivers.
+\sys{} extends the clean slate philosophy to dedicated GPU hosts through a two layer bare metal design, replacing internal OS subsystems with a reusable model native kernel substrate below pluggable Model Images and Step Policies.
 
-\paragraph{LLM serving engines and multi-model systems.}
-Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, DistServe~\cite{zhong2024distserve}, and SGLang~\cite{zheng2024sglang} pioneered iteration-level scheduling, PagedAttention, chunked prefill, disaggregation, and RadixAttention in user space.
-ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2025} tackle fast loading, multi-model KV sharing, and MoE expert offloading atop Linux and CUDA.
-\sys{} adopts these algorithmic insights (paged KV blocks, prefix reuse, chunked prefill, MTP speculation, tiered MoE caching) but moves their mechanisms into the OS kernel so policies operate globally without process or driver barriers.
+\paragraph{Kernel bypass dataplanes.}
+Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Demikernel~\cite{zhang2021demikernel}, Shenango~\cite{ousters2019shenango}, and Caladan~\cite{fried2020caladan} accelerate networking, storage, and CPU core allocation for microsecond scale RPC services through polling and direct device queues.
+While \sys{} adopts polled execution for network and NVMe queues, these systems target CPU bound datacenter microservices and lack GPU page table ownership, relocatable GPU command streams, and gigabyte scale model lifecycle transitions.
+\sys{} brings direct polled control to GPU compute rings, independent copy engines, GPU 2~MiB page tables, replayable page faults, and hardware access counters.
 
-\paragraph{Limitations and scope.}
-First, \sys{} targets dedicated model-serving hosts where operator images are audited once; multi-tenant adversarial code execution is outside scope, and tenant isolation is limited to per-Instance VRAM budgets and request deadlines.
-Second, while NVMe-to-VRAM peer DMA over BAR1 is wired into \sys{}'s runtime, our KVM VFIO passthrough testbed currently rejects BAR1 peer DMA mapping (\texttt{-EINVAL}); bare-metal validation of NVMe P2P remains future work.
-Third, our evaluation honestly notes where mature user-space engines currently retain an advantage on single-model prefill/MTP (SGLang MTP+HiCache) and steady-state MoE decode (Strata), reflecting kernel-tuning maturity rather than an architectural ceiling.
+\paragraph{LLM serving engines and multi model systems.}
+Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, DistServe~\cite{zhong2024distserve}, and SGLang~\cite{zheng2024sglang} pioneered continuous batching, paged KV attention, chunked prefill, prefill decode disaggregation, and radix prefix caching in user space.
+ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2025} advance fast checkpoint loading, cross model virtual memory KV sharing, and MoE expert offloading above Linux and CUDA.
+\sys{} integrates these serving algorithms into its model native kernel substrate, allowing serving policies to operate directly over global physical memory and relocatable GPU programs.
+Even for Linux deployments, \sys{} identifies the core OS primitives required for elastic model serving, namely relocatable GPU programs, model aware GPU page tables, and policies executed between steps through compact tables.

@@ -1,7 +1,7 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-General-purpose operating systems and closed GPU driver stacks split model serving into a blind OS with hardware control and a semantic user-space engine without it.
-\sys{} demonstrates that because large models execute fixed operator graphs over data, this boundary can be removed safely.
-In 68,955 lines of ring-0 Rust (4.39~MiB kernel text), \sys{} replaces processes, pages, files, sockets, and driver layers with model-native Images, Instances, Requests, Steps, Canonical Programs, and tiered Model Objects driven by one polling owner loop.
-Live measurements on RTX~5090 show 9.48~s 27B cold start (3.82$\times$ faster than llama.cpp, 71.6$\times$ faster than vLLM), 104~ms Flash activation (299$\times$ faster than Strata fresh start), up to 77.4\% SLO attainment on 8-model serving, 2.56$\times$--36.2$\times$ gains from OS-only GPU mechanisms, and sub-10~ms 27B decode with zero interrupts---showing that model-native OS design simultaneously simplifies serving policies and unlocks hardware performance inaccessible above Linux.
+Dedicated AI servers execute large models as their primary workload, yet conventional stacks trap serving inside process oriented operating systems and closed GPU drivers that separate semantics from hardware control.
+We presented \sys{}, a standalone bare metal operating system in 68,844 lines of Rust and 4.39~MiB of kernel text organized into a reusable model native kernel substrate below pluggable Model Images and pure function Step Policies.
+Across Intel Core Ultra 9 285K and RTX~5090 evaluations spanning dense, hybrid recurrent attention, and oversubscribed sparse MoE models, \sys{} cuts Qwen3.5-27B cold start to 9.48~s, outperforming llama.cpp by 3.82$\times$ and vLLM by 71.6$\times$, and switches GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup.
+\sys{} reaches 100\% SLO attainment on two model serving and 67.7\% across all 31 requests on eight model serving with 673.8~ms median TTFT, 4.46$\times$ lower than fixed placement, gains 2.56$\times$ to 36.2$\times$ from direct GPU memory mechanisms, and sustains 9.86~ms median TPOT on Qwen3.5-27B and 704~ms TTFT on GLM-4.7-Flash under fully polled execution with 0 runtime interrupts.

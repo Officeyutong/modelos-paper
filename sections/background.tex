@@ -1,0 +1,28 @@
+\section{Background}
+\label{sec:background}
+
+This section summarizes the structure of large model execution and the hardware interfaces exposed by discrete GPUs that \sys{} builds on.
+
+\subsection{Large Model Execution and Memory Objects}
+
+Autoregressive LLM inference executes each request in two phases.
+During prefill, the model processes input prompt tokens in parallel to populate per layer KV cache tensors and emit the first output token, which determines TTFT.
+During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT.
+Multi Token Prediction (MTP) extends decode by drafting candidate future tokens and verifying them in a single forward pass.
+
+Modern serving fleets run three architectural families with distinct memory behavior.
+Dense transformers such as Qwen3-0.6B and Qwen3-8B activate every weight matrix on every token.
+Hybrid recurrent attention models such as Qwen3.5-27B combine Gated DeltaNet linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
+Sparse MoE models such as GLM-4.7-Flash route each token through a small subset of hundreds of expert feed forward networks.
+Because total expert weights often exceed the VRAM capacity of a single GPU, such as 32~GiB on consumer hardware, MoE servers store cold experts in host RAM or NVMe storage and either transfer active experts into VRAM or evaluate cold experts on CPU cores.
+Across all three families, runtime state decomposes into five typed memory objects, namely immutable weights, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, and activation scratch buffers.
+\sys{} maps these five object types directly onto OS managed memory tiers.
+
+\subsection{GPU Execution and Memory Hardware}
+
+Discrete GPUs expose four hardware subsystems that govern serving latency and memory efficiency.
+First, compute kernels submit through GPFIFO command rings that reference queue metadata descriptors and trigger execution when host software writes a memory mapped doorbell register.
+Second, dedicated hardware copy engines perform asynchronous DMA transfers between host RAM and VRAM on independent runlists that execute concurrently with GPU streaming multiprocessors.
+Third, the GPU memory management unit (MMU) translates virtual addresses through hierarchical page tables supporting 4~KiB, 64~KiB, and 2~MiB large pages, raises replayable page faults on unmapped accesses, and records hardware access counters per address range.
+Fourth, device semaphores synchronize compute and copy queues directly in memory, while runlist priorities allow latency sensitive queues to preempt background work.
+\sys{} drives all four subsystems directly from ring 0 to implement its model native kernel substrate.

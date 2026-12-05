@@ -1,28 +1,32 @@
 \section{Implementation}
 \label{sec:impl}
 
-\sys{} is implemented as a standalone ring-0 kernel in \textbf{68,955 lines of production Rust} (compiled kernel \texttt{.text} size: \textbf{4.39~MiB}, measured across live device builds at 4,358,264--4,392,440 bytes).
-No Linux kernel runs before or beside \sys{} during serving: only minimal early-boot x86 initialization (boot header, decompressor, E820/ACPI discovery, and AP core startup) is retained at boot, after which the Rust owner loop assumes full control of the machine.
+\sys{} maps the two layer design of \S\ref{sec:design} onto a standalone ring 0 kernel written in Rust that boots directly on bare x86-64 hardware or inside a Kernel Virtual Machine (KVM) guest with Virtual Function I/O (VFIO) GPU passthrough.
+Minimal early boot x86 initialization handles the boot header, decompression, E820 memory map discovery, Advanced Configuration and Power Interface (ACPI) table parsing, and application processor startup, after which the Rust owner loop assumes complete ownership of all devices.
 
-\paragraph{Single-loop runtime and zero interrupts.}
-The owner core executes a continuous polling loop over:
-(1) the NIC receive/transmit rings, running a lightweight in-kernel TCP and HTTP/SSE server plus request tokenization;
-(2) NVMe block-extent queues for weight and prefix I/O without syscalls or host page caches;
-(3) GPU GPFIFO channels, hardware completion words, replayable fault buffers, and access-counter notification buffers; and
-(4) lock-free descriptor rings dispatching CPU expert and auxiliary kernels to worker cores.
-Across all steady-state and multi-model experiments (\S\ref{sec:eval}), \sys{} records \textbf{0 delivered interrupts} between HTTP snapshots.
-When no work is pending, cores sleep on completion addresses via \texttt{UMWAIT}/\texttt{MWAIT}.
+\subsection{Polling Owner Core and Network Runtime}
 
-\paragraph{GPU bring-up and direct hardware control.}
-GPU hardware initialization is captured once and replayed cleanly at boot, handing \sys{} direct control over GPU page tables (supporting 2~MiB large pages), compute channels, independent copy-engine channels, hardware semaphores, and GPFIFO doorbells.
-At runtime, \sys{} never calls \texttt{libcuda} or the vendor user-space driver; GSP firmware is contacted only where hardware protocol requires it.
-Both graph-composed and capture-imported Programs compile into the same relocatable \texttt{ProgramTemplate} format indexed by geometry key, enabling fast in-place patching across varying batch shapes and park/wake cycles.
+One dedicated owner core runs a continuous polling loop over four hardware interfaces:
+(1)~network interface card (NIC) receive and transmit rings running a lightweight kernel resident TCP stack, HTTP/SSE server, and request tokenizer;
+(2)~polled NVMe submission and completion queues reading weight and prefix block extents directly into physical memory;
+(3)~GPU GPFIFO command rings, completion memory words, replayable page fault buffers, and access counter notification buffers; and
+(4)~lockless descriptor rings dispatching CPU MoE expert kernels and auxiliary tasks to dedicated worker cores.
+When all queues are quiet, cores sleep directly on completion memory addresses using hardware \texttt{UMWAIT} and \texttt{MWAIT} instructions, achieving fully polled execution with 0 delivered hardware interrupts across active serving windows.
 
-\paragraph{Model generality and adaptation cost.}
-Because scheduling, memory tiering, prefix caching, activation, and hardware submission live in the model-agnostic OS core, supporting diverse model families requires only declarative Image recipes and compact vocabulary bindings:
-\begin{itemize}
-  \item \textbf{Dense Transformer:} Qwen3-0.6B and Qwen3-8B (used in multi-model RQ1 capacity experiments).
-  \item \textbf{Hybrid Recurrent-Attention:} Qwen3.5-27B NVFP4 combining Gated DeltaNet (GDN) linear recurrence, full attention, and Multi-Token Prediction (MTP) speculative decoding.
-  \item \textbf{Sparse MoE with Tiered Offloading:} GLM-4.7-Flash (512 routed experts + shared FFN + MTP) whose full weights exceed 32~GiB VRAM and rely on resident-expert VRAM caching, FFN quantization reuse, async copy-engine staging, and CPU worker execution.
-\end{itemize}
-All models share the same owner loop, Step tickets, and global VRAM allocator.
+\subsection{Direct GPU Control and Relocatable Programs}
+
+\sys{} captures GPU initialization once and replays it at boot, establishing direct ownership over GPU page tables supporting 2~MiB large pages, compute channels, independent copy engine channels, hardware semaphores, and GPFIFO doorbells.
+At runtime, \sys{} communicates directly with GPU hardware rings and firmware protocols.
+GPU sequences composed from compute graphs or imported from boot captures both lower into a single relocatable \texttt{ProgramTemplate} representation indexed by geometry key.
+During Step construction, the owner core reuses storage vectors from completed Steps across the memory and DMA controllers, applies relocation patches in place for weight, KV, and metadata addresses, and rings the GPFIFO doorbell through a uniform \texttt{StepTicket} post, poll, and completion interface.
+Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} binary interface and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
+
+\subsection{Model Family Integration and Code Footprint}
+
+Supporting diverse model families requires only declarative Image recipes and compact vocabulary bindings while reusing the identical kernel substrate, Step engine, and global VRAM allocator.
+Our implementation integrates three production model families:
+(1)~\textbf{Dense Transformers}, specifically Qwen3-0.6B and Qwen3-8B, used in multi model multiplexing workloads;
+(2)~\textbf{Hybrid Recurrent Attention}, realized by Qwen3.5-27B in 4 bit floating point (NVFP4) precision, combining Gated DeltaNet linear recurrence, full attention, prefill index tables retained across recurrent and attention layers, and MTP speculative decoding; and
+(3)~\textbf{Oversubscribed Sparse MoE}, realized by GLM-4.7-Flash with 512 routed experts and shared feed forward layers, exceeding 32~GiB VRAM through resident expert VRAM caching, reusing shared quantization buffers, accumulating routed expert counts in groups, asynchronous copy engine staging, and polling CPU worker cores.
+
+The complete standalone operating system comprises \textbf{68,844 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.39~MiB} kernel \texttt{.text} image.

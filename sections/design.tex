@@ -124,6 +124,10 @@ Every GPU launch sequence, whether composed from compute graphs or imported from
 % 每段 GPU 启动序列（无论由计算图合成还是由启动捕获导入）均编译为按批次几何索引的\textbf{可重定位规范程序}。
 Explicit relocation metadata separates immutable operator command streams from live tensor, KV, and metadata addresses, so the owner core patches live addresses in place before submitting a Step.
 % 显式重定位元数据将不可变算子命令流与活跃张量、KV 及元数据地址分离，使主控核在提交 Step 前可原地修补实时地址。
+Each relocation entry records the target offset inside the canonical command buffer alongside a typed binding role, such as weight base, KV block table, scratch arena, metadata table, or device semaphore address.
+% 每条重定位记录保存规范命令缓冲区内的目标偏移以及带类型的绑定角色，例如权重基址、KV 块表、暂存区、元数据表或设备信号量地址。
+Dynamic request parameters, including token positions, sequence lengths, and prefix offsets, live strictly in relocatable row tables rather than command stream constants, so a single cached program serves every request batch matching its physical geometry.
+% 包括 token 位置、序列长度与前缀偏移在内的动态请求参数全部存放在可重定位行表而非命令流常量中，因此同一份缓存程序可服务所有匹配该物理几何的请求批次。
 
 Because compiled program templates remain independent of transient physical placement, parking an active Model Instance tears down its GPU page table mappings to reclaim VRAM immediately while preserving host RAM weight state and compiled program templates.
 % 由于已编译程序模板不依赖瞬时物理放置，停放活跃 Model Instance 只需拆除其 GPU 页表映射即可立刻回收显存，同时保留主机内存权重状态与程序模板。
@@ -207,8 +211,30 @@ Between Steps, the owner core invokes pluggable Step Policies implemented as sta
 % 在相邻 Step 之间，主控核调用以无状态纯函数实现的可插拔 Step 策略。
 Each policy reads global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact decision tables specifying model residency, admission counts, token row budgets, and memory tier placements.
 % 每项策略读取全局硬件与负载遥测（含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出），并输出指明模型驻留、准入数量、token 行预算与内存层级放置的紧凑决策表。
+Table~\ref{tab:policy_abi} summarizes this narrow policy contract separating serving policy logic from kernel substrate execution.
+% 表~\ref{tab:policy_abi} 总结了将服务策略逻辑同内核基座执行清晰解耦的窄策略契约。
 Kernel substrate mechanisms execute those tables mechanically.
 % 内核基座机制严格按表执行。
+
+\begin{table}[t]
+\centering
+\caption{Stateless Step Policy contract separating pluggable serving decisions from the reusable \sys{} kernel substrate.}
+% 将可插拔服务决策与可复用 \sys{} 内核基座解耦的无状态 Step 策略契约。
+\label{tab:policy_abi}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{2.65cm} >{\raggedright\arraybackslash}p{2.95cm} @{}}
+\toprule
+\textbf{Decision Plane} & \textbf{Telemetry Inputs} & \textbf{Emitted Decision Table} \\
+\midrule
+Residency & Model queues, VRAM headroom, park state & Active, wake, and park Instance targets \\
+Admission & Request deadlines, prefix match lengths & Ordered request admission and KV leases \\
+Step Budget & Active rows, MTP frontier, phase mix & Per Step prefill, decode, and draft budgets \\
+Memory Tiering & Access counters, MoE router counts & Hot VRAM promotion and cold RAM retention \\
+Queue Priority & Urgent TTFT deadlines, background DMA & Compute and copy runlist priority levels \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Two tier scheduling coordinates both multi model and single model load.
 % 两级调度同时协调多模型与单模型负载。

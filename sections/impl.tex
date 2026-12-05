@@ -34,8 +34,14 @@ GPU sequences composed from compute graphs or imported from boot captures both l
 % 无论是计算图合成还是启动捕获导入的 GPU 序列，均下沉为按几何键索引的统一可重定位 \texttt{ProgramTemplate} 表示。
 During Step construction, the owner core reuses storage vectors from completed Steps across the memory and DMA controllers, applies relocation patches in place for weight, KV, and metadata addresses, and rings the GPFIFO doorbell through a uniform \texttt{StepTicket} post, poll, and completion interface.
 % 在构建 Step 时，主控核跨内存与 DMA 控制器复用已完成 Step 的存储向量，原地修补权重、KV 与元数据重定位地址，并通过统一的 \texttt{StepTicket} 提交、轮询与完成接口敲响 GPFIFO 门铃。
+Separating \texttt{StepTicket} submission from completion polling lets the owner core advance network framing, NVMe reads, and CPU MoE expert dispatch concurrently with GPU compute on the same polling cycle.
+% 将 \texttt{StepTicket} 提交与完成轮询解耦，使主控核能够在同一轮询周期内与 GPU 计算并发推进网络收发、NVMe 读取与 CPU MoE 专家派发。
+For sparse MoE steps executing cold experts on CPU cores, worker threads quantize incoming hidden states once into a shared activation buffer reused across all routed experts in that layer, eliminating redundant per expert conversion overhead.
+% 针对在 CPU 核上执行冷专家的稀疏 MoE 步骤，工作线程将输入隐状态一次性量化至该层全部路由专家复用的共享激活缓冲区，消除了逐专家重复转换开销。
 Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} binary interface and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
 % 可插拔 Step 策略针对窄二进制接口 \texttt{os/policy-abi} 编译，输出按层排列的紧凑目标表并由内核基座机制直接执行。
+Standalone policy crates build independently against \texttt{os/policy-abi}, allowing new scheduling or tiering policies to link and swap cleanly over the identical kernel substrate.
+% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，使新的调度或分层策略得以在同一内核基座之上干净链接与替换。
 
 \subsection{Model Family Integration and Code Footprint}
 % 模型家族集成与代码规模
@@ -51,5 +57,39 @@ Our implementation integrates three production model families:
 (3)~\textbf{Oversubscribed Sparse MoE}, realized by GLM-4.7-Flash with 512 routed experts and shared feed forward layers, exceeding 32~GiB VRAM through resident expert VRAM caching, reusing shared quantization buffers, accumulating routed expert counts in groups, asynchronous copy engine staging, and polling CPU worker cores.
 % （3）\textbf{超显存稀疏 MoE}，以含 512 个路由专家与共享前馈层的 GLM-4.7-Flash 实现，借助常驻专家显存缓存、复用共享量化缓冲区、分组累加路由专家计数、异步拷贝引擎暂存与轮询 CPU 工作核突破 32~GiB 显存上限。
 
-The complete standalone operating system comprises \textbf{68,786 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.39~MiB} kernel \texttt{.text} image.
-% 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{68,786 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.39~MiB}。
+The complete standalone operating system comprises \textbf{68,353 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.39~MiB} kernel \texttt{.text} image.
+% 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{68,353 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.39~MiB}。
+Table~\ref{tab:loc} breaks down production code volume by subsystem.
+% 表~\ref{tab:loc} 按子系统列出了生产代码规模分布。
+The reusable ring 0 kernel substrate and bare metal device drivers account for 50,061 lines, representing 73.2\% of the codebase, while declarative bindings for all three model families span 17,385 lines and the entire pluggable Step Policies layer occupies just \textbf{907 lines}, or 1.3\% of the system.
+% 可复用的 ring 0 内核基座与裸机设备驱动占 50,061 行（占总代码量的 73.2\%），三大模型家族的声明式绑定共占 17,385 行，而整个可插拔 Step 策略层仅占 \textbf{907 行}（仅占全系统的 1.3\%）。
+This compact policy footprint demonstrates that placing hardware control directly underneath semantic OS abstractions simplifies scheduling and memory tiering substantially compared to user space engines burdened with hundreds of driver workarounds.
+% 如此紧凑的策略代码量印证了将硬件控制直接置于语义化操作系统抽象之下，相较背负数百项驱动绕行逻辑的用户态引擎，大幅简化了调度与内存分层实现。
+
+\begin{table}[t]
+\centering
+\caption{Production Rust code breakdown of \sys{} across kernel substrate, Step Policies, and model bindings.}
+% \sys{} 在内核基座、Step 策略与模型绑定上的生产 Rust 代码行数分布。
+\label{tab:loc}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.75cm} r r @{}}
+\toprule
+\textbf{Subsystem} & \textbf{Lines} & \textbf{Share} \\
+\midrule
+GPU driver, MMU, and relocatable programs & 13,655 & 20.0\% \\
+Step engine, resources, and policy ABI & 10,530 & 15.4\% \\
+Model Images and activation loader & 9,325 & 13.6\% \\
+Global memory manager and polled NVMe & 8,867 & 13.0\% \\
+Platform boot, PCI, NIC, TCP, and HTTP/SSE & 7,684 & 11.2\% \\
+\midrule
+\textbf{Reusable Kernel Substrate Subtotal} & \textbf{50,061} & \textbf{73.2\%} \\
+\textbf{Pluggable Step Policies} & \textbf{907} & \textbf{1.3\%} \\
+Sparse MoE GLM-4.7-Flash binding & 10,755 & 15.7\% \\
+Dense and hybrid Qwen3 / Qwen3.5 bindings & 4,885 & 7.1\% \\
+Shared model activation and Linux adapter & 1,745 & 2.6\% \\
+\midrule
+\textbf{Total Production Rust} & \textbf{68,353} & \textbf{100.0\%} \\
+\bottomrule
+\end{tabular}
+\end{table}

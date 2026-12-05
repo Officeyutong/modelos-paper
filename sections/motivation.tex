@@ -6,39 +6,77 @@ When a single dense model runs exclusively on one GPU for hours, general purpose
 % 当单个稠密模型独占一张 GPU 持续运行数小时，通用操作系统抽象并不会落入关键路径，因为启动只发生一次且单个进程独占全部显存。
 Elastic multi model multiplexing and oversubscribed MoE serving invert this workload pattern, requiring tens of gigabytes of model state to transition across VRAM, host RAM, and NVMe in milliseconds.
 % 弹性多模型复用与超显存 MoE 服务彻底反转了这一负载模式，要求数十 GB 的模型状态在毫秒级跨越显存、主机内存与 NVMe 迁移。
-Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles rooted in the semantic and hardware split shown in Figure~\ref{fig:motivation}.
-% 在此类负载下，将推理引擎叠放在 Linux 与封闭 GPU 驱动之上会遭遇三大结构性障碍，其根源在于图~\ref{fig:motivation} 所示的语义与硬件割裂。
+Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles rooted in the contrast shown in Figure~\ref{fig:motivation}.
+% 在此类负载下，将推理引擎叠放在 Linux 与封闭 GPU 驱动之上会遭遇三大结构性障碍，其根源在于图~\ref{fig:motivation} 所示的结构对比。
+Figure~\ref{fig:motivation}(a) illustrates how process isolation and the closed driver boundary split model semantics from physical hardware control, whereas Figure~\ref{fig:motivation}(b) shows how \sys{} audits model bundles once at install time and unites both layers inside ring 0.
+% 图~\ref{fig:motivation}(a) 展示了进程隔离与封闭驱动边界如何将模型语义同物理硬件控制割裂，而图~\ref{fig:motivation}(b) 展示了 \sys{} 如何在安装期一次性审计模型包并在 ring 0 统一两层控制。
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
   font=\small,
-  layer/.style={draw, rounded corners=3pt, align=center, inner sep=6pt, text width=7.4cm},
+  box/.style={draw, rounded corners=3pt, align=center, inner sep=5.5pt, text width=7.2cm, minimum height=1.0cm},
+  hw/.style={draw, rounded corners=3pt, align=center, inner sep=4.5pt, fill=gray!14, text width=7.2cm, minimum height=0.68cm},
+  arr/.style={-{Stealth[length=5.5pt]}, thick},
   wall/.style={draw=red!75!black, very thick, dashed},
-  arr/.style={-{Stealth[length=5pt]}, thick}
+  trust/.style={draw=green!50!black, very thick, dashed}
 ]
-\node[layer, fill=orange!10] (user) at (0, 2.35) {%
-  \textbf{User Space Serving Engines}\\
-  {\footnotesize Know: Tensors, KV, Experts $\cdot$ Lack: Hardware Control}%
+% ==================== LEFT: CONVENTIONAL LINUX + GPU STACK ====================
+\node[font=\small\bfseries] at (0, 4.40) {(a) Conventional Linux and Closed GPU Stack};
+
+\node[box, fill=red!8] (ltop) at (0, 3.40) {%
+  \textbf{Isolated User Space Serving Processes}\\
+  {\footnotesize Know: Tensors, KV, Experts $\cdot$ Fixed VA Graphs}%
 };
 
-\draw[wall] (-3.95, 1.18) -- (3.95, 1.18);
-\node[fill=white, draw=red!55!black, rounded corners=2pt, inner sep=3pt, font=\footnotesize\bfseries, text=red!75!black] at (0, 1.18) {Syscall, ioctl, and Closed Driver Wall};
-
-\node[layer, fill=gray!12] (kern) at (0, 0.0) {%
+\node[box, fill=gray!10] (lmid) at (0, 1.45) {%
   \textbf{Linux Kernel and Closed GPU Driver}\\
-  {\footnotesize Own: GPU MMU, Faults, DMA $\cdot$ See: Processes, 4~KiB Pages}%
+  {\footnotesize Own: GPU MMU, Faults, DMA $\cdot$ See: Processes, 4~KiB}%
 };
 
-\draw[arr, red!75!black] (-2.4, 1.72) -- (-2.4, 1.44);
-\draw[arr, red!75!black] (-2.4, 0.92) -- (-2.4, 0.62);
-\draw[arr, blue!65!black] (2.4, 0.62) -- (2.4, 0.92);
-\draw[arr, blue!65!black] (2.4, 1.44) -- (2.4, 1.72);
+\node[hw] (lbot) at (0, 0.05) {\textbf{Hardware:} GPU, Copy Engines, NVMe, NIC};
+
+\begin{scope}[on background layer]
+  \node[draw=gray!55, rounded corners=4pt, inner sep=7pt, fit=(ltop)(lbot), fill=gray!3] {};
+\end{scope}
+
+\draw[arr, red!75!black] (-2.2, 2.86) -- (-2.2, 1.99);
+\draw[arr, blue!65!black] (2.2, 1.99) -- (2.2, 2.86);
+\draw[arr, gray!60!black] (0, 0.91) -- (0, 0.42);
+
+\draw[wall] (-3.85, 2.42) -- (3.85, 2.42);
+\node[fill=white, draw=red!55!black, rounded corners=2pt, inner sep=2.5pt, font=\footnotesize\bfseries, text=red!75!black] at (0, 2.42) {Syscall, ioctl, and Closed Driver Wall};
+
+% ==================== RIGHT: MODELOS IN RING 0 ====================
+\node[font=\small\bfseries] at (8.7, 4.40) {(b) \sys{}: Model Native OS in Ring 0};
+
+\node[box, fill=green!10] (rtop) at (8.7, 3.40) {%
+  \textbf{Declarative Images and Step Policies}\\
+  {\footnotesize Stateless Tables $\cdot$ Verified Once at Install Time}%
+};
+
+\node[box, fill=blue!10] (rmid) at (8.7, 1.45) {%
+  \textbf{Unified Ring 0 Kernel Substrate}\\
+  {\footnotesize Model Instances $\cdot$ Relocatable Programs $\cdot$ Global Memory}%
+};
+
+\node[hw] (rbot) at (8.7, 0.05) {\textbf{Direct Hardware:} 2~MiB MMU, Faults, Async DMA, Polled I/O};
+
+\begin{scope}[on background layer]
+  \node[draw=blue!45, rounded corners=4pt, inner sep=7pt, fit=(rtop)(rbot), fill=blue!2] {};
+\end{scope}
+
+\draw[arr, orange!80!black, dashed] (6.5, 2.86) -- (6.5, 1.99);
+\draw[arr, blue!65!black] (10.9, 2.86) -- (10.9, 1.99);
+\draw[arr, blue!65!black] (8.7, 0.91) -- (8.7, 0.42);
+
+\draw[trust] (4.85, 2.42) -- (12.55, 2.42);
+\node[fill=white, draw=green!45!black, rounded corners=2pt, inner sep=2.5pt, font=\footnotesize\bfseries, text=green!45!black] at (8.7, 2.42) {Install Time Verification Boundary: Zero Syscalls};
 \end{tikzpicture}
-\caption{The semantic and hardware split in conventional GPU serving stacks. User space engines understand model objects yet lack hardware control, while Linux and closed drivers own physical memory and queues yet see only processes and anonymous pages.}
-% 传统 GPU 服务栈中的语义与硬件割裂：用户态引擎理解模型对象却缺乏硬件控制权，而 Linux 与封闭驱动掌控物理内存与队列却仅能看到进程与匿名页。
+\caption{Structural contrast motivating \sys{}. Panel~(a) shows how conventional Linux and closed GPU drivers split model semantics in isolated processes from hardware memory and queue control across an opaque syscall and ioctl wall. Panel~(b) shows how \sys{} verifies declarative Images at install time and unifies model semantics with direct hardware control in ring 0.}
+% 驱动 \sys{} 设计的结构对比：子图~(a) 展示传统 Linux 与封闭 GPU 驱动如何隔着不透明的系统调用与 ioctl 边界，将孤立进程中的模型语义与物理内存及队列控制割裂；子图~(b) 展示 \sys{} 如何在安装期校验声明式镜像，并在 ring 0 统一模型语义与直接硬件控制。
 \label{fig:motivation}
-\end{figure}
+\end{figure*}
 
 \subsection{Heavyweight Process Lifecycle and Static Graphs}
 % 沉重的进程生命周期与静态图

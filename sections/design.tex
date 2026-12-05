@@ -88,15 +88,23 @@ Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \
 (3)~\textbf{Goal 3, unified multi architecture execution}, which serves dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.
 % （3）\textbf{目标 3，统一多架构执行}，通过单一内核执行路径服务稠密、混合循环注意力与超显存稀疏 MoE 模型并保持具竞争力的稳态性能。
 
-\subsection{Install Time Verification and First Class Abstractions}
-% 安装期校验与一等操作系统抽象
+\subsection{Trust Model, Safety, and First Class Abstractions}
+% 信任模型、安全性与一等操作系统抽象
 
-General purpose operating systems enforce process and user kernel isolation because arbitrary programs execute untrusted instructions with unpredictable control flow.
-% 通用操作系统强制执行进程与用户内核态隔离，是因为任意程序可能运行具有不可预测控制流的不可信指令。
-Large models exhibit a structured execution pattern where every inference pass follows a fixed compute graph over a small set of operator kernels verified at install time, whereas weights, KV caches, activations, and prompts are passive data.
-% 大模型展现出高度规整的执行模式：每次推理都沿着安装期校验过的少量算子内核构成的计算图运行，而权重、KV 缓存、激活与提示词均为被动数据。
-Auditing a model bundle once at installation preserves control flow and memory safety across requests, enabling a dedicated bare metal host to unify model semantics and hardware control inside ring 0.
-% 在安装期对模型包执行一次审计即可在所有请求间保障控制流与内存安全，使专用裸机主机得以在 ring 0 统一模型语义与硬件控制权。
+General purpose operating systems enforce process and user kernel isolation to contain arbitrary programs with unpredictable control flow.
+% 通用操作系统强制执行进程与用户内核态隔离，是为了约束控制流不可预测的任意程序。
+In contrast, model serving executes a fixed compute graph over a small set of compiled operators, while weights, KV blocks, activations, and request prompts remain passive data.
+% 与之相反，模型服务在少量已编译算子构成的固定计算图上运行，而权重、KV 块、激活与请求提示词始终是被动数据。
+Verifying a Model Image once at install time fixes control flow and operator bounds across all subsequent requests, so even corrupted or hostile weights only alter numerical model outputs and stay out of kernel state.
+% 在安装期对 Model Image 执行一次校验即可在后续全部请求中锁定控制流与算子边界，即便权重损坏或具恶意也仅改变模型数值输出，无法触及内核状态。
+Three structural safeguards reinforce this boundary.
+% 三项结构性保障进一步加固了这一边界。
+First, the kernel substrate is written in memory safe Rust and exposes Step Policies only through a narrow typed binary interface that reads telemetry snapshots and emits declarative decision tables, keeping policies free of raw device or memory pointers.
+% 首先，内核基座以内存安全的 Rust 编写，且仅通过窄类型二进制接口向 Step 策略暴露只读遥测快照并接收声明式决策表，使策略无法接触原始设备或内存指针。
+Second, direct GPU page table ownership ensures that each active Instance maps only its own Model Objects and tears down VRAM mappings deterministically upon parking or request release, trapping hardware faults inside the kernel.
+% 其次，直接掌控 GPU 页表确保每个活跃 Instance 仅映射自身的 Model Object，并在停放或请求释放时确定性拆除显存映射，由内核直接捕获硬件故障。
+Third, \sys{} targets a single trust domain per dedicated AI host, and boots natively inside lightweight KVM guests with VFIO and IOMMU passthrough whenever cloud deployments require strict hardware isolation between mutually untrusted tenants.
+% 第三，\sys{} 面向每台专用 AI 主机上的单一信任域；当云部署需要在互不信任的租户间提供严格硬件隔离时，\sys{} 原生运行于带 VFIO 与 IOMMU 直通的轻量 KVM 虚拟机内。
 
 \sys{} organizes all serving state around five reusable first class OS abstractions.
 % \sys{} 围绕五种可复用的一等操作系统抽象组织全部服务状态。

@@ -2,77 +2,63 @@
 % 引言
 \label{sec:intro}
 
-Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs).
-% 现代 AI 数据中心将整台 GPU 服务器专用于服务大语言模型（LLM）。
-Production fleets host diverse architectures on identical hardware, spanning dense transformers, hybrid recurrent attention models with speculative decoding, and sparse Mixture of Experts (MoE) models whose parameters exceed the video random access memory (VRAM) of one GPU.
-% 生产集群在相同硬件上托管多种模型架构，涵盖稠密 Transformer、带投机解码的混合循环注意力模型，以及总参数超出单卡显存（VRAM）的稀疏专家混合（MoE）模型。
-Because request arrivals across models are bursty and skewed in agentic and multitenant deployments, a serving host must continuously load, park, wake, and multiplex gigabyte scale models while meeting strict targets for time to first token (TTFT) and time per output token (TPOT).
-% 由于智能体与多租户场景下跨模型的请求到达具有突发性和偏斜性，服务主机必须持续加载、停放、唤醒并复用数十 GB 级模型，同时满足严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标。
+Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs) spanning dense transformers, hybrid recurrent attention models, and sparse Mixture of Experts (MoE) models whose weights exceed one GPU's video random access memory (VRAM).
+% 现代 AI 数据中心将整台 GPU 服务器专用于服务大语言模型（LLM），涵盖稠密 Transformer、混合循环注意力模型，以及总权重超出单卡显存（VRAM）的稀疏专家混合（MoE）模型。
+Because request arrivals across models are bursty and skewed, a dedicated serving host must continuously load, park, wake, and multiplex gigabyte scale models while meeting strict targets for time to first token (TTFT) and time per output token (TPOT).
+% 由于跨模型的请求到达具有突发性和偏斜性，专用服务主机必须持续加载、停放、唤醒并复用数十 GB 级模型，同时满足严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标。
 
-However, elastic model multiplexing and oversubscribed MoE serving expose severe lifecycle and memory latency on existing serving stacks.
-% 然而，弹性多模型复用与超显存 MoE 服务在现有服务栈上暴露出严重的生命周期与显存延迟瓶颈。
+Yet existing serving stacks pay tens to hundreds of seconds for model lifecycle transitions and struggle to share one GPU cleanly across models.
+% 然而，现有服务栈在模型生命周期切换上仍耗时数十至数百秒，且难以在多模型间干净地共享单卡。
 On an RTX~5090 host, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
 % 在 RTX~5090 主机上，冷启动 Qwen3.5-27B 在 llama.cpp 中需要 36.24~s、在 vLLM 中需要 678.48~s，而为 GLM-4.7-Flash 拉起 Strata 需要 31.08~s 才能就绪。
-When multiple models share one GPU, holding idle models resident locks gigabytes of VRAM inside private pools, whereas tearing down a server triggers tens of seconds of startup delay upon the next burst.
-% 当多个模型共享单张 GPU 时，保持空闲模型驻留会把数 GiB 显存锁在私有内存池中，而销毁服务又会在下一次请求突发时招致数十秒的启动延迟。
-Multi model clusters therefore face a sharp tradeoff between idle GPU capacity and frequent service level objective (SLO) violations.
-% 多模型集群因此面临 GPU 算力闲置与服务等级目标（SLO）频繁违约之间的尖锐权衡。
+Holding idle models resident locks gigabytes of VRAM inside private process pools, whereas tearing them down triggers multi second startup stalls upon the next burst, trapping clusters between idle capacity and service level objective (SLO) violations.
+% 保持空闲模型驻留会把数 GiB 显存锁在私有进程池内，而销毁进程又会在下一次请求突发时招致数十秒启动停顿，使集群陷于算力闲置与服务等级目标（SLO）违约的两难。
 
-The root cause is the boundary between user space serving engines and a general purpose OS paired with a closed GPU driver.
-% 根源在于用户态推理引擎与通用操作系统叠加封闭 GPU 驱动之间的边界。
-While layered resource management is common across managed runtimes, discrete GPU serving suffers from an acute semantic and hardware split.
-% 尽管分层资源管理在各类托管运行时中很常见，离散 GPU 服务却承受着尖锐的语义与硬件割裂。
-Linux and the vendor GPU driver own physical RAM and VRAM frames, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, independent copy engine runlists, and NVMe queues, yet operate only on processes, anonymous 4~KiB pages, and opaque CUDA contexts.
-% Linux 与厂商 GPU 驱动掌控着物理内存与显存页帧、GPU 2~MiB 页表、可重放 GPU 页故障、硬件访问计数器、独立拷贝引擎运行列表与 NVMe 队列，却仅能面向进程、匿名 4~KiB 页与不透明的 CUDA 上下文操作。
-User space engines understand tensors, key value (KV) cache blocks, prefix trees, and routed MoE experts, yet submit work through static CUDA graphs pinned to process virtual addresses and driver managed streams.
-% 用户态引擎完全理解张量、键值（KV）缓存块、前缀树与路由 MoE 专家，却只能通过绑定进程虚拟地址的静态 CUDA 图和驱动托管流来提交任务。
+The root cause is structural because general purpose OS abstractions such as processes, anonymous pages, files, sockets, and closed GPU drivers were built to isolate arbitrary programs rather than run models.
+% 根源在于结构性错配，进程、匿名页、文件、套接字与封闭 GPU 驱动等通用操作系统抽象本为隔离任意程序而建，而非为运行模型而设计。
+This boundary splits resource management across two mutually blind layers.
+% 这一边界将资源管理割裂在两个彼此盲目的层级之间。
+The OS and closed GPU driver control physical memory, GPU page tables, page faults, access counters, copy engines, and storage queues, yet understand nothing about model semantics, making kernel policies blind.
+% 操作系统与封闭 GPU 驱动掌控着物理内存、GPU 页表、页故障、访问计数器、拷贝引擎与存储队列，却对模型语义一无所知，使内核策略完全盲目。
+User space engines understand tensors, key value (KV) blocks, prefix trees, and routed MoE experts, yet lack direct hardware control and submit work through process scoped CUDA contexts and static graphs pinned to virtual addresses.
+% 用户态引擎理解张量、键值（KV）块、前缀树与路由 MoE 专家，却拿不到直接硬件控制权，只能通过进程级 CUDA 上下文与绑定虚拟地址的静态图提交工作。
 
-Existing systems improve parts of this stack while remaining bounded by process or POSIX abstractions.
-% 现有系统分别优化了该技术栈的局部环节，却仍受限于进程或 POSIX 抽象。
-vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sglang} introduce paged KV management, radix prefix caching, and sleep modes, yet sleep states remain confined within single process CUDA contexts and static graphs require recapture when virtual layouts or shapes shift.
-% vLLM 与 SGLang 引入了分页 KV 管理、基数前缀缓存与休眠模式，但休眠态仍被困在单进程 CUDA 上下文内，且虚拟布局或形状变化时必须重录静态图。
-ServerlessLLM~\cite{fu2024serverlessllm} accelerates checkpoint loading over host storage, and kvcached~\cite{kvcached} and Aegaeon~\cite{aegaeon2025} coordinate virtual memory mappings across colocated processes, yet all three still negotiate through closed driver handles and process boundaries.
-% ServerlessLLM 加速了基于主机存储的检查点加载，kvcached 与 Aegaeon 跨同机进程协调虚拟内存映射，但三者仍需绕行封闭驱动句柄与进程边界。
-Strata~\cite{strata2025} offloads sparse MoE experts above Linux, yet scatters tiering heuristics across five files and 760 environment flags alongside manual kernel patching.
-% Strata 在 Linux 之上卸载稀疏 MoE 专家，但将分层启发式分散在五个文件与 760 个环境变量开关中，并伴随手动内核修补。
-Exokernel~\cite{engler1995exokernel} and unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} reduce kernel crossing costs and expose raw CPU or I/O primitives, yet preserve POSIX oriented abstractions and leave discrete GPUs behind closed vendor drivers.
-% Exokernel 与 unikernel 降低了内核穿越开销并暴露底层 CPU 或 I/O 原语，但仍沿用面向 POSIX 的抽象并将离散 GPU 留在封闭厂商驱动之后。
+Prior systems optimize parts of this stack while remaining confined to process or POSIX abstractions.
+% 现有系统分别优化了该栈的局部环节，但仍受限于进程或 POSIX 抽象。
+vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sglang} introduce paged KV management, radix prefix caching, and sleep modes, yet sleep states remain tied to single process CUDA contexts and static graphs require recapture whenever placement or batch geometry changes.
+% vLLM 与 SGLang 引入了分页 KV 管理、基数前缀缓存与休眠模式，但休眠态仍受困于单进程 CUDA 上下文，且放置或批次几何变化时静态图必须重录。
+ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} accelerate checkpoint loading or cross process KV sharing, yet still negotiate across process boundaries and opaque driver handles.
+% ServerlessLLM、kvcached 与 Aegaeon 加速了检查点加载或跨进程 KV 共享，但仍需绕行进程边界与不透明驱动句柄。
+Strata~\cite{strata2025} offloads sparse MoE experts above Linux, yet entangles tiering heuristics across five files and 760 environment flags alongside manual kernel patching.
+% Strata 在 Linux 之上卸载稀疏 MoE 专家，但将分层启发式与驱动绕行纠缠在五个文件和 760 个环境变量开关中。
+Exokernel~\cite{engler1995exokernel} and unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} move applications closer to CPU and I/O hardware, yet retain POSIX abstractions and leave discrete GPUs behind closed vendor drivers.
+% Exokernel 与 unikernel 将应用拉近至 CPU 与 I/O 硬件，但仍保留 POSIX 抽象并将离散 GPU 留在封闭厂商驱动之后。
 
-We observe that dedicated AI machines execute models as their fundamental unit of computation and memory, so the operating system itself should elevate the model to a first class abstraction.
-% 我们观察到专用 AI 机器以模型作为计算与内存的基本单位，因此操作系统本身应当将模型提升为一等抽象。
-Trusting model serving directly on bare metal answers how fast LLM serving can become when general purpose OS and driver layers give way to model native hardware control.
-% 将模型服务直接信任在裸机之上，直接回答了在用模型原生硬件控制替代通用操作系统与驱动层后，大模型服务究竟能有多快。
-This design is practical because large models execute a fixed compute graph over compiled GPU and CPU operators while weights, KV blocks, activations, and prompts remain passive data, so verifying the operator bundle once at installation preserves control flow and memory safety across requests.
-% 这一设计之所以切实可行，是因为大模型在固定的已编译 GPU 与 CPU 算子图上执行，而权重、KV 块、激活与提示词均为被动数据，因此安装期一次校验算子包即可在所有请求中保证控制流与内存安全。
-Even inside ring 0, separating the reusable model native OS abstractions from pluggable model declarations and stateless serving policies preserves extensibility across diverse model families and scheduling engines.
-% 即使全部运行在 ring 0 内，将可复用的模型原生操作系统抽象与可插拔的模型声明和无状态服务策略分离开来，依然能保证跨模型家族与跨调度引擎的可扩展性。
+Our central thesis is that dedicated AI servers should tear down these general purpose abstractions and elevate the \textbf{model} itself to the first class OS abstraction.
+% 我们的核心论断是，专用 AI 服务器应当拆除这些通用抽象，将\textbf{模型}本身提升为操作系统的一等抽象。
+Removing the runtime user kernel boundary is sound because a model execution follows a fixed compute graph over compiled operators while weights, prompts, and KV blocks remain passive data.
+% 移除运行时用户内核边界在安全上是成立的，因为模型执行遵循已编译算子构成的固定计算图，而权重、提示词与 KV 块始终是被动数据。
+Verifying the operator bundle once at install time keeps even corrupted or hostile weights confined to numerical outputs and out of kernel state, while keeping model declarations and stateless serving policies cleanly separable inside ring 0.
+% 安装期对算子包执行一次校验即可使即便损坏或恶意的权重也仅影响数值输出而无法触及内核状态，同时在 ring 0 内保持模型声明与无状态服务策略清晰分离。
+Uniting model semantics with direct hardware control makes serving policies simultaneously \textbf{simpler} and \textbf{stronger} than user space LLM engines, collapsing policy code into stateless pure functions that emit compact tables while unlocking more hardware actions, cheaper per step decisions, and global multi model scope.
+% 将模型语义与直接硬件控制统一起来，使服务策略相比用户态 LLM 引擎同时变得\textbf{更简单}且\textbf{更强}，将策略代码收敛为输出紧凑表的无状态纯函数，同时解锁更多硬件动作、更低的每步决策代价与全局多模型视角。
 
-We present \sys{}, a standalone model native operating system built in 67,328 lines of Rust and compiling to 4.27~MiB of kernel text.
-% 我们提出 \sys{}，一个由 67,328 行 Rust 构建、编译后内核代码段仅 4.27~MiB 的独立模型原生操作系统。
-\sys{} replaces executables, processes, CUDA contexts, anonymous pages, and driver queues with five reusable first class OS abstractions, namely Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs.
-% \sys{} 用五种可复用的一等操作系统抽象——Model Image、Model Instance、Model Object、Step 与可重定位规范程序——替代了可执行文件、进程、CUDA 上下文、匿名页与驱动队列。
-One ring 0 polling owner core integrates network TCP and HTTP Server Sent Events (SSE) serving, tokenization, Step Policies, direct GPU doorbell submission, GPU 2~MiB page tables, replayable GPU page faults, hardware access counters, asynchronous direct memory access (DMA) across independent copy engines, and polled NVMe queues with 0 runtime interrupts.
-% 单个 ring 0 轮询主控核在 0 运行时中断下统一驱动网络 TCP 与 HTTP 服务器推送事件（SSE）服务、分词、Step 策略、GPU 门铃直投、GPU 2~MiB 页表、可重放 GPU 页故障、硬件访问计数器、跨独立拷贝引擎的异步直接内存访问（DMA）以及轮询 NVMe 队列。
-Because compiled GPU programs are relocatable, parking releases VRAM via page table teardown while retaining compiled templates, turning model switching into a native hardware context switch.
-% 由于已编译的 GPU 程序可重定位，停放模型通过拆除页表释放显存并保留模板，从而将模型切换转化为原生硬件上下文切换。
-We evaluate \sys{} on Intel Core Ultra 9 285K and RTX~5090 hosts running hybrid Qwen3.5-27B, oversubscribed sparse MoE GLM-4.7-Flash, and dense Qwen3-0.6B and Qwen3-8B across multiturn agent traces, rate sweeps, and arrival traces derived from Azure.
-% 我们在 Intel Core Ultra 9 285K 与 RTX~5090 主机上，跨多轮智能体轨迹、速率扫描与源自 Azure 的到达轨迹评估了混合架构 Qwen3.5-27B、超显存稀疏 MoE GLM-4.7-Flash 与稠密 Qwen3-0.6B/8B。
-\sys{} cold starts Qwen3.5-27B in 9.46~s, outperforming llama.cpp by 3.83$\times$, ServerlessLLM by 7.70$\times$, and vLLM by 71.7$\times$, and cold starts GLM-4.7-Flash in 20.24~s, outperforming llama.cpp by 2.51$\times$.
-% \sys{} 在 9.46~s 内完成 Qwen3.5-27B 冷启动（较 llama.cpp 快 3.83 倍、较 ServerlessLLM 快 7.70 倍、较 vLLM 快 71.7 倍），并在 20.24~s 内完成 GLM-4.7-Flash 冷启动（较 llama.cpp 快 2.51 倍）。
-\sys{} activates parked GLM-4.7-Flash to ready in 104~ms with 54~ms parking, running 299$\times$ faster than Strata fresh startup, and wakes Qwen3.5-27B to ready in 735~ms with 59.6~ms parking, running 34.0$\times$ faster wake than vLLM Sleep Level 2 and 156.7$\times$ faster park than vLLM Sleep Level 1.
-% \sys{} 将停放态 GLM-4.7-Flash 激活至就绪仅需 104~ms（停放耗时 54~ms），较 Strata 全新启动快 299 倍；将 Qwen3.5-27B 唤醒至就绪仅需 735~ms（停放耗时 59.6~ms），唤醒较 vLLM Sleep Level 2 快 34.0 倍，停放较 vLLM Sleep Level 1 快 156.7 倍。
-On multi model serving, \sys{} matches kvcached and CUDA MPS at 100\% SLO attainment on two models, achieves 81.8\% SLO with 105.3~ms median TTFT on four models, and reaches 67.7\% attainment across all 31 requests on eight models with 6 of 8 models at least 90\% and 673.8~ms median TTFT, beating fixed placement by 22.5 percentage points and 4.46$\times$ lower TTFT.
-% 在多模型服务上，\sys{} 在双模型负载取得 100\% SLO 达成率追平 kvcached 与 CUDA MPS，在四模型负载以 105.3~ms 中位 TTFT 取得 81.8\% 达成率，并在八模型完整 31 笔请求窗口取得 67.7\% 达成率（8 个模型中 6 个达 90\% 以上、中位 TTFT 673.8~ms），较固定放置高 22.5 个百分点且 TTFT 低 4.46 倍。
-Direct GPU 2~MiB pages speed up 27B TTFT by 2.56$\times$ and replayable GPU faults speed up TTFT by 36.2$\times$, while single model serving beats Linux on the identical Qwen3.5-27B Image by 13.1\% TTFT and 8.2\% TPOT, sustains 11.31~ms concurrent TPOT on GLM-4.7-Flash, and cuts Flash rate sweep TTFT to 655~ms, up to 14.83$\times$ faster than Linux baselines.
-% 直接控制 GPU 2~MiB 大页与可重放 GPU 页故障分别将 27B 的 TTFT 加速 2.56 倍与 36.2 倍；在单模型服务中，\sys{} 在完全相同的 Qwen3.5-27B Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%，在 GLM-4.7-Flash 并发下维持 11.31~ms TPOT 并将速率扫描 TTFT 压至 655~ms（较 Linux 基线最高快 14.83 倍）。
+We design and implement \sys{}, a standalone model native OS written in Rust around two core mechanisms.
+% 我们设计并实现了以 Rust 编写的独立模型原生操作系统 \sys{}，围绕两大核心机制构建。
+First, \sys{} replaces processes and static CUDA graphs with \textbf{relocatable canonical programs} decoupled from fixed virtual addresses, so parking reclaims VRAM via GPU page table teardown while retaining compiled templates and waking executes as a millisecond native \textbf{model context switch}.
+% 首先，\sys{} 用与固定虚拟地址解耦的\textbf{可重定位规范程序}替代进程与静态 CUDA 图，使停放只需拆除 GPU 页表即可回收显存并保留模板，而唤醒作为毫秒级原生\textbf{模型上下文切换}执行。
+Second, \sys{} unifies all VRAM, host RAM, and storage under one global model aware memory manager that directly drives GPU 2~MiB page tables, replayable faults, access counters, independent copy engines, and polled I/O queues beneath pluggable \textbf{Step Policies}.
+% 其次，\sys{} 将全部显存、主机内存与存储统一在单个全局模型感知内存管理器下，在可插拔 \textbf{Step 策略}之下直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎与轮询 I/O 队列。
+On RTX~5090 hosts spanning dense Qwen3, hybrid Qwen3.5-27B, and oversubscribed sparse MoE GLM-4.7-Flash, \sys{} cold starts up to 71.7$\times$ faster than Linux stacks, wakes parked models in 104 to 735~ms, 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than Strata, cuts eight model median TTFT by 4.46$\times$, gains 2.56$\times$ to 36.2$\times$ from direct GPU memory hardware, and beats Linux on the identical 27B Model Image by 13.1\% TTFT and 8.2\% TPOT while reducing runtime interrupts from 43,215 to 0.
+% 在 RTX~5090 主机上横跨稠密 Qwen3、混合 Qwen3.5-27B 与超显存稀疏 MoE GLM-4.7-Flash，\sys{} 冷启动较 Linux 栈最高快 71.7 倍，在 104 至 735~ms 内唤醒停放模型（较 vLLM Sleep Level 2 快 34.0 倍、较 Strata 快 299 倍），将八模型中位 TTFT 压低 4.46 倍，从直接 GPU 内存硬件获得 2.56 至 36.2 倍加速，并在完全相同的 27B Model Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%，同时将运行时中断从 43,215 次降至 0 次。
 
-This paper makes the following contributions:
+This paper makes three contributions:
 % 本文做出以下三项贡献：
 \begin{itemize}
-  \item \textbf{A model native OS architecture (\S\ref{sec:design}).} We elevate Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate supporting pluggable Model Images and pure function Step Policies.
-  % \textbf{模型原生操作系统架构（\S\ref{sec:design}）。} 我们将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为可复用 ring 0 基座上的一等操作系统抽象，支持可插拔模型声明与纯函数 Step 策略。
-  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 67,328 lines of Rust and 4.27~MiB of kernel text uniting direct GPU page tables, replayable GPU faults, access counters, independent copy engines, polled NVMe queues, and network serving across dense, hybrid, and sparse MoE model families, with all pluggable Step Policies taking only 907 lines.
-  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 67,328 行 Rust 与 4.27~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一了 GPU 页表、可重放页故障、访问计数器、独立拷贝引擎、轮询 NVMe 队列与网络服务，其中全部可插拔 Step 策略仅需 907 行代码。
-  \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We quantify model context switches, multi model SLO attainment, hardware mechanism ablations, same Image Linux OS overhead, and single model throughput against vLLM, SGLang, Strata, llama.cpp, kvcached, CUDA MPS, Aegaeon, and ServerlessLLM.
-  % \textbf{RTX~5090 真机实证评估（\S\ref{sec:eval}）。} 我们对比 vLLM、SGLang、Strata、llama.cpp、kvcached、CUDA MPS、Aegaeon、ServerlessLLM 及同镜像 Linux 基线，量化了模型上下文切换、多模型 SLO 达成率、硬件机制消融、操作系统开销与单模型吞吐。
+  \item \textbf{A model native OS architecture (\S\ref{sec:design}).} We replace process oriented OS abstractions with Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs beneath stateless Step Policies, articulating the trust boundary that permits removing the runtime user kernel wall.
+  % \textbf{模型原生操作系统架构（\S\ref{sec:design}）。} 我们以 Model Image、Model Instance、Model Object、Step 与可重定位规范程序替代面向进程的操作系统抽象，置其于无状态 Step 策略之下，并阐明移除运行时用户内核墙的信任边界。
+  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 67,328 lines of Rust and 4.27~MiB of kernel text uniting direct GPU hardware control and polled I/O across dense, hybrid, and sparse MoE model families, with all pluggable Step Policies taking only 907 lines.
+  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 67,328 行 Rust 与 4.27~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一直接 GPU 硬件控制与轮询 I/O，全部可插拔 Step 策略仅需 907 行代码。
+  \item \textbf{An empirical evaluation on RTX~5090 hardware (\S\ref{sec:eval}).} We isolate the value of each removed abstraction through model context switches, global multi model serving, controlled GPU hardware ablations, and an apples to apples same Image Linux comparison.
+  % \textbf{RTX~5090 真机实证评估（\S\ref{sec:eval}）。} 我们通过模型上下文切换、全局多模型服务、受控 GPU 硬件消融与同镜像 Linux 对照，逐项量化移除每一层通用抽象带来的收益。
 \end{itemize}

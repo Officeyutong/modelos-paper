@@ -15,12 +15,12 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 8.5,
-    "axes.titlesize": 9.0,
-    "axes.labelsize": 8.5,
-    "xtick.labelsize": 8.0,
-    "ytick.labelsize": 8.0,
-    "legend.fontsize": 7.8,
+    "font.size": 9.2,
+    "axes.titlesize": 9.5,
+    "axes.labelsize": 9.2,
+    "xtick.labelsize": 8.6,
+    "ytick.labelsize": 8.6,
+    "legend.fontsize": 8.5,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
@@ -54,8 +54,8 @@ def draw_grouped_bars(ax, labels, values, groups, width=0.56):
 
 
 def plot_rq1_cold_switch():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.45), dpi=300,
-                                   gridspec_kw={"width_ratios": [1.0, 1.22]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 2.45), dpi=300,
+                                   gridspec_kw={"width_ratios": [1.14, 1.18]})
 
     d1 = DATA["rq1_cold_start_s"]
     bars = draw_grouped_bars(ax1, d1["labels"], d1["values"], d1["groups"])

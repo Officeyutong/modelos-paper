@@ -1,6 +1,6 @@
 \begin{abstract}
-Dedicated GPU servers serve dense, hybrid, and sparse MoE models, where multi model sharing and VRAM oversubscription stretch cold starts and switches into tens of seconds.
-% 专用 GPU 服务器运行稠密、混合与稀疏 MoE 模型，多模型共享与超显存负载将冷启动和模型切换拉长至数十秒。
+Dedicated GPU servers run large language models, where multi model sharing and VRAM oversubscription stretch cold starts and switches into tens of seconds.
+% 专用 GPU 服务器运行大语言模型，多模型共享与超显存负载将冷启动和模型切换拉长至数十秒。
 These stalls stem from Linux and closed GPU drivers isolating GPU page tables and copy engines behind processes and address pinned CUDA graphs, bounding user space engines and unikernels.
 % 这些停顿源于 Linux 与封闭 GPU 驱动将 GPU 页表和拷贝引擎隔离在进程与绑定地址 CUDA 图之后，限制了用户态引擎与 unikernel。
 We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, trusting serving on bare metal while separating reusable model native abstractions from pluggable declarations and stateless policies.

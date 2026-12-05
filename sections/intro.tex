@@ -2,8 +2,8 @@
 % 引言
 \label{sec:intro}
 
-Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs) spanning dense transformers, hybrid recurrent attention models, and sparse Mixture of Experts (MoE) models whose weights exceed one GPU's video random access memory (VRAM).
-% 现代 AI 数据中心将整台 GPU 服务器专用于服务大语言模型（LLM），涵盖稠密 Transformer、混合循环注意力模型，以及总权重超出单卡显存（VRAM）的稀疏专家混合（MoE）模型。
+Modern AI datacenters dedicate entire GPU servers to serving large language models (LLMs), including models whose parameters exceed one GPU's video random access memory (VRAM).
+% 现代 AI 数据中心将整台 GPU 服务器专用于服务大语言模型（LLM），其中包括总参数超出单卡显存（VRAM）的模型。
 Because request arrivals across models are bursty and skewed, a dedicated serving host must continuously load, park, wake, and multiplex gigabyte scale models while meeting strict targets for time to first token (TTFT) and time per output token (TPOT).
 % 由于跨模型的请求到达具有突发性和偏斜性，专用服务主机必须持续加载、停放、唤醒并复用数十 GB 级模型，同时满足严格的首字延迟（TTFT）与单词生成延迟（TPOT）目标。
 

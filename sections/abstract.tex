@@ -1,12 +1,12 @@
 \begin{abstract}
-Dedicated GPU servers run large language models, where multi model sharing and VRAM oversubscription stretch cold starts and switches into tens of seconds.
+Dedicated GPU servers run large language models, where multi model sharing and VRAM oversubscription stretch cold starts and model switches into tens of seconds.
 % 专用 GPU 服务器运行大语言模型，多模型共享与超显存负载将冷启动和模型切换拉长至数十秒。
-These stalls stem from Linux and closed GPU drivers isolating GPU page tables and copy engines behind processes and address pinned CUDA graphs, bounding user space engines and unikernels.
-% 这些停顿源于 Linux 与封闭 GPU 驱动将 GPU 页表和拷贝引擎隔离在进程与绑定地址 CUDA 图之后，限制了用户态引擎与 unikernel。
-We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, trusting serving on bare metal while separating reusable model native abstractions from pluggable declarations and stateless policies.
+These stalls stem from running model serving above general purpose OS abstractions and closed GPU drivers that split model semantics from hardware control.
+% 这些停顿源于将模型服务运行在通用操作系统抽象与封闭 GPU 驱动之上，从而割裂了模型语义与硬件控制。
+We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, trusting serving on bare metal while separating reusable model native abstractions from pluggable model declarations and stateless policies.
 % 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，在裸机上直接信任模型服务，同时将可复用的模型原生抽象与可插拔的模型声明和无状态策略分离开来。
-We present \sys{}, a 67,328 line Rust OS replacing processes and drivers with Model Images, Instances, Objects, Steps, and Relocatable Canonical Programs over direct GPU MMU, fault, DMA, and polled I/O control.
-% 我们提出 67,328 行 Rust 构成的操作系统 \sys{}，用 Model Image、Instance、Object、Step 与可重定位规范程序替代进程与驱动，直接掌控 GPU MMU、页故障、DMA 与轮询 I/O。
-On RTX~5090 hosts, \sys{} cold starts Qwen3.5-27B in 9.46~s, wakes models 34.0$\times$ to 299$\times$ faster, achieves 100\% to 67.7\% multi model SLO, gains up to 36.2$\times$ from GPU hardware, and beats Linux on the identical Image by 13.1\% TTFT with 0 interrupts.
-% 在 RTX~5090 主机上，\sys{} 在 9.46~s 内冷启动 Qwen3.5-27B，模型唤醒加速 34.0 至 299 倍，多模型 SLO 达 100\% 至 67.7\%，从 GPU 硬件机制获得最高 36.2 倍加速，并在完全相同的 Image 上以 0 中断将 TTFT 较 Linux 提升 13.1\%。
+We present \sys{}, a standalone OS that turns multi GiB model transitions into millisecond context switches and unites model semantics with direct hardware control beneath simple policies.
+% 我们提出独立操作系统 \sys{}，将数十 GiB 模型切换转化为毫秒级上下文切换，并在简洁策略之下统一模型语义与直接硬件控制。
+On RTX~5090 hosts, \sys{} cold starts Qwen3.5-27B in 9.46~s, wakes parked models 34.0$\times$ to 299$\times$ faster, sustains 100\% to 67.7\% multi model SLO, and beats Linux on the identical model image by 13.1\% TTFT and 8.2\% TPOT.
+% 在 RTX~5090 主机上，\sys{} 在 9.46~s 内冷启动 Qwen3.5-27B，将停放模型唤醒加速 34.0 至 299 倍，在多模型服务上维持 100\% 至 67.7\% SLO，并在完全相同的模型镜像上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\%。
 \end{abstract}

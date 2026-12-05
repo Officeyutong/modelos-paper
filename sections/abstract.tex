@@ -1,14 +1,14 @@
 \begin{abstract}
-Modern AI clusters dedicate entire GPU servers to serving and training large models, yet existing software stacks add runtime latency on every step, waste gigabytes of GPU memory, and stall multi model sharing and lifecycle transitions.
-% 现代 AI 集群将整台 GPU 服务器专用于大模型服务与训练，但现有软件栈在每步执行上引入额外运行时延迟、浪费数 GiB 显存，并拖慢多模型共享与生命周期切换。
-These costs stem from running model execution above processes, virtual memory pages, files, sockets, and closed GPU drivers built to isolate arbitrary programs, splitting model semantics in user space from hardware control in the kernel.
-% 这些代价源于将模型执行架设在本为隔离任意程序而建的进程、虚拟内存页、文件、套接字与封闭 GPU 驱动之上，将用户态的模型语义与内核态的硬件控制割裂开来。
-Existing user space frameworks and specialized operating systems optimize parts of this stack while still leaving GPU execution behind general purpose abstractions or closed drivers.
-% 现有用户态框架与特化操作系统虽优化了局部环节，却仍将 GPU 执行留在通用抽象或封闭驱动之后。
-We argue that dedicated AI hosts should elevate the model to the first class OS abstraction, since both inference and training execute an install time verified operator graph over passive tensor data that lets a standalone OS tear down general purpose layers while separating a reusable kernel substrate from pluggable model declarations and stateless policies.
-% 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，因为推理与训练均在被动张量数据上执行安装期校验的算子图，使独立操作系统能够拆除通用软件层，同时将可复用内核基座与可插拔模型声明和无状态策略分离开来。
-We present \sys{}, a standalone OS that replaces processes, pages, files, and threads with model native lifecycles, typed memory objects, unified inference and training steps, and relocatable GPU programs that drive GPU memory and I/O hardware directly.
-% 我们提出独立操作系统 \sys{}，用模型原生生命周期、类型化内存对象、统一的推理与训练步骤以及可重定位 GPU 程序替代进程、页、文件与线程，直接驱动 GPU 内存与 I/O 硬件。
-Across four model scales, \sys{} beats Linux on the identical model image by 13.1\% TTFT with 2.4$\times$ faster short requests and batches, reclaims full GPU memory to serve 3.05$\times$ longer contexts, cuts eight model TTFT by 4.46$\times$, and speeds up cold starts and wakeups by up to 71.7$\times$ and 299$\times$.
-% 横跨四个模型规模，\sys{} 在相同模型镜像上较 Linux 提升 13.1\% 首字延迟并将短请求与批吞吐加速 2.4 倍，回收整卡显存支撑长 3.05 倍的上下文，将八模型首字延迟压低 4.46 倍，并将冷启动与唤醒最高加速 71.7 倍与 299 倍。
+Modern AI clusters dedicate entire GPU servers to large model workloads, yet existing software stacks introduce OS and driver overhead on the critical path, consume scarce GPU memory, and stall multi model sharing and lifecycle transitions.
+% 现代 AI 集群将整台 GPU 服务器专用于大模型负载，但现有软件栈在关键路径上引入操作系统与驱动开销、占用宝贵显存，并拖慢多模型共享与生命周期切换。
+These overheads stem from running models atop general purpose OS abstractions, including processes, virtual memory pages, files, and closed GPU drivers, which separate model semantics in user space from hardware control in the kernel.
+% 这些开销源于将模型运行在进程、虚拟内存页、文件与封闭 GPU 驱动等通用操作系统抽象之上，从而将用户态的模型语义与内核态的硬件控制分离开来。
+Existing serving frameworks and specialized operating systems improve parts of this stack, yet leave GPU execution behind process boundaries or closed vendor drivers.
+% 现有服务框架与特化操作系统虽改进了局部环节，却仍将 GPU 执行留在进程边界或封闭厂商驱动之后。
+We argue that dedicated AI hosts should elevate the model to a first class OS abstraction, since model execution follows an install time verified compute graph over passive tensor data that removes the need for a runtime user kernel boundary.
+% 我们主张专用 AI 主机应将模型提升为操作系统的一等抽象，因为模型执行遵循被动张量数据上经安装期校验的计算图，从而消除了设置运行时用户内核边界的必要性。
+We present \sys{}, a standalone Rust OS whose reusable kernel substrate provides model native lifecycles, typed memory objects, and relocatable GPU programs over direct GPU memory and I/O control, beneath pluggable model declarations and stateless scheduling policies.
+% 我们提出独立 Rust 操作系统 \sys{}，其可复用内核基座在直接 GPU 内存与 I/O 控制之上提供模型原生生命周期、类型化内存对象与可重定位 GPU 程序，并支撑上层可插拔的模型声明与无状态调度策略。
+Evaluated across four model scales against Linux serving stacks, \sys{} cuts first token latency by 13.1\% over Linux on the identical model image, accelerates short requests and batches by 2.4$\times$, expands single GPU context length by 3.05$\times$, lowers eight model first token latency by 4.46$\times$, and speeds up cold starts and activations by up to 71.7$\times$ and 299$\times$.
+% 横跨四个模型规模对比 Linux 服务栈，\sys{} 在完全相同的模型镜像上较 Linux 将首字延迟降低 13.1\%，将短请求与批吞吐加速 2.4 倍，将单卡上下文长度扩展 3.05 倍，将八模型首字延迟压低 4.46 倍，并将冷启动与模型激活最高加速 71.7 倍与 299 倍。
 \end{abstract}

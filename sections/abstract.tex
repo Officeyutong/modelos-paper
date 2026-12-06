@@ -3,8 +3,8 @@ Modern AI datacenters dedicate entire GPU servers to large model inference and t
 % 现代 AI 数据中心将整台 GPU 服务器专用于大模型推理与训练，要求系统同时兼顾低延迟执行以及数十 GB 级模型的快速加载、停放与复用。
 However, running these workloads atop Linux and vendor GPU stacks adds latency and interrupts, consumes scarce GPU memory, stretches cold starts and switches to tens of seconds, and stalls multi model sharing.
 % 然而，在 Linux 与厂商 GPU 软件栈上运行这些负载会增加延迟与中断，占用宝贵显存，将冷启动与切换拉长至数十秒，并阻碍多模型共享。
-These penalties stem from general purpose OS abstractions built for arbitrary programs, which keep GPU hardware in a blind kernel while confining model semantics to user space processes, proprietary libcuda runtimes, and address pinned graphs.
-% 这些代价源于为任意程序而建的通用操作系统抽象，它将 GPU 硬件留在盲视内核中，而将模型语义困在用户态进程、闭源 libcuda 运行时与绑定地址的静态图内。
+These penalties stem from general purpose OS abstractions built for arbitrary programs, which keep GPU hardware in a blind kernel while confining model semantics to user space processes, proprietary GPU runtimes, and address pinned graphs.
+% 这些代价源于为任意程序而建的通用操作系统抽象，它将 GPU 硬件留在盲视内核中，而将模型语义困在用户态进程、闭源 GPU 运行时与绑定地址的静态图内。
 Existing serving frameworks hold model semantics without hardware control above opaque runtimes, whereas specialized operating systems and kernel bypass dataplanes approach bare hardware yet keep general purpose abstractions and leave GPUs behind vendor driver stacks.
 % 现有服务框架握有模型语义却在不透明运行时之上缺乏硬件控制，而特化操作系统与内核旁路数据平面虽贴近裸硬件，却仍保留通用抽象并将 GPU 留在厂商驱动栈之后。
 We argue that dedicated AI hosts should elevate the model itself to the first class OS abstraction, uniting model semantics with direct hardware control to make serving policies both simpler and stronger.

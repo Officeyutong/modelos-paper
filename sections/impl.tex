@@ -2,18 +2,18 @@
 % 系统实现
 \label{sec:impl}
 
-\sys{} maps the two layer design of \S\ref{sec:design} onto a standalone ring 0 kernel written in Rust that boots directly on bare x86-64 hardware or inside a Kernel Virtual Machine (KVM) guest with Virtual Function I/O (VFIO) GPU passthrough.
-% \sys{} 将 \S\ref{sec:design} 的双层设计映射到用 Rust 编写的独立 ring 0 内核，直接引导在裸机 x86-64 硬件或带虚拟功能 I/O（VFIO）GPU 直通的 KVM 虚拟机中。
-Minimal early boot x86 initialization handles the boot header, decompression, E820 memory map discovery, Advanced Configuration and Power Interface (ACPI) table parsing, and application processor startup, after which the Rust owner loop assumes complete ownership of all devices.
-% 极简的早期 x86 引导代码处理引导头、解压、E820 内存图发现、高级配置与电源接口（ACPI）表解析及从核启动，随后 Rust 主控循环全面接管所有设备。
+\sys{} maps the two layer design of \S\ref{sec:design} onto a standalone ring 0 kernel written in Rust that boots directly on bare x86-64 hardware or inside a KVM guest with VFIO GPU passthrough.
+% \sys{} 将 \S\ref{sec:design} 的双层设计映射到用 Rust 编写的独立 ring 0 内核，直接引导在裸机 x86-64 硬件或带 VFIO GPU 直通的 KVM 虚拟机中。
+Minimal early boot x86 initialization handles the boot header, decompression, E820 memory map discovery, ACPI table parsing, and application processor startup, after which the Rust owner loop assumes complete ownership of all devices.
+% 极简的早期 x86 引导代码处理引导头、解压、E820 内存图发现、ACPI 表解析及从核启动，随后 Rust 主控循环全面接管所有设备。
 
 \subsection{Polling Owner Core and Network Runtime}
 % 轮询主控核与网络运行时
 
 One dedicated owner core runs a continuous polling loop over four hardware interfaces:
 % 单个专用主控核在四类硬件接口上运行持续轮询循环：
-(1)~network interface card (NIC) receive and transmit rings running a lightweight kernel resident TCP stack, HTTP/SSE server, and request tokenizer;
-% （1）网卡（NIC）收发环，内嵌轻量内核常驻 TCP 协议栈、HTTP/SSE 服务与请求分词器；
+(1)~network interface card (NIC) receive and transmit rings running a lightweight kernel resident TCP stack, HTTP and Server Sent Events (SSE) server, and request tokenizer;
+% （1）网卡（NIC）收发环，内嵌轻量内核常驻 TCP 协议栈、HTTP 与服务器推送事件（SSE）服务及请求分词器；
 (2)~polled NVMe submission and completion queues reading weight and prefix block extents directly into physical memory;
 % （2）轮询 NVMe 提交与完成队列，将权重与前缀块区间直接读入物理内存；
 (3)~GPU GPFIFO command rings, completion memory words, replayable page fault buffers, and access counter notification buffers; and
@@ -38,15 +38,15 @@ Separating \texttt{StepTicket} submission from completion polling lets the owner
 % 将 \texttt{StepTicket} 提交与完成轮询解耦，使主控核能够在同一轮询周期内与 GPU 计算并发推进网络收发、NVMe 读取与 CPU MoE 专家派发。
 For sparse MoE steps executing cold experts on CPU cores, worker threads quantize incoming hidden states once into a shared activation buffer reused across all routed experts in that layer, eliminating redundant per expert conversion overhead.
 % 针对在 CPU 核上执行冷专家的稀疏 MoE 步骤，工作线程将输入隐状态一次性量化至该层全部路由专家复用的共享激活缓冲区，消除了逐专家重复转换开销。
-Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} binary interface and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
-% 可插拔 Step 策略针对窄二进制接口 \texttt{os/policy-abi} 编译，输出按层排列的紧凑目标表并由内核基座机制直接执行。
-Standalone policy crates build independently against \texttt{os/policy-abi}, while training updates in \texttt{os/engine/training.rs} pin weight, first and second Adam moment, and private gradient objects through the identical \texttt{Step} and \texttt{BoundProgram} device submission interface used for serving.
-% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，同时 \texttt{os/engine/training.rs} 中的训练更新通过与推理服务完全相同的 \texttt{Step} 与 \texttt{BoundProgram} 设备提交接口锁定权重、一二阶 Adam 动量与私有梯度对象。
+Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} application binary interface (ABI) and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
+% 可插拔 Step 策略针对窄应用程序二进制接口（ABI）\texttt{os/policy-abi} 编译，输出按层排列的紧凑目标表并由内核基座机制直接执行。
+Standalone policy crates build independently against \texttt{os/policy-abi}, whereas training updates in \texttt{os/engine/training.rs} pin weight, first and second Adam moment, and private gradient objects through the identical \texttt{Step} and \texttt{BoundProgram} device submission interface used for serving.
+% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，而 \texttt{os/engine/training.rs} 中的训练更新通过与推理服务完全相同的 \texttt{Step} 与 \texttt{BoundProgram} 设备提交接口锁定权重、一二阶 Adam 动量与私有梯度对象。
 
 \subsection{Model Family Integration and Code Footprint}
 % 模型家族集成与代码规模
 
-Supporting diverse model families requires only declarative Image recipes and compact vocabulary bindings while reusing the identical kernel substrate, Step engine, and global VRAM allocator.
+Supporting diverse model families requires only declarative Image recipes and compact operator bindings while reusing the identical kernel substrate, Step engine, and global VRAM allocator.
 % 支持多种模型家族仅需声明式 Image 配方与紧凑算子绑定，完全复用相同的内核基座、Step 引擎与全局显存分配器。
 Our implementation integrates three production model families:
 % 当前实现集成了三大生产模型家族：
@@ -61,10 +61,10 @@ The complete standalone operating system comprises \textbf{67,328 lines of produ
 % 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{67,328 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.27~MiB}。
 Table~\ref{tab:loc} breaks down production code volume by subsystem.
 % 表~\ref{tab:loc} 按子系统列出了生产代码规模分布。
-The reusable ring 0 kernel substrate and bare metal device drivers account for 49,722 lines, representing 73.9\% of the codebase, while declarative bindings for all three model families span 16,699 lines and the entire pluggable Step Policies layer occupies just \textbf{907 lines}, or 1.3\% of the system.
-% 可复用的 ring 0 内核基座与裸机设备驱动占 49,722 行（占总代码量的 73.9\%），三大模型家族的声明式绑定共占 16,699 行，而整个可插拔 Step 策略层仅占 \textbf{907 行}（仅占全系统的 1.3\%）。
-This compact policy footprint demonstrates that placing hardware control directly underneath semantic OS abstractions simplifies scheduling and memory tiering substantially compared to user space engines burdened with hundreds of driver workarounds.
-% 如此紧凑的策略代码量印证了将硬件控制直接置于语义化操作系统抽象之下，相较背负数百项驱动绕行逻辑的用户态引擎，大幅简化了调度与内存分层实现。
+The reusable ring 0 kernel substrate and bare metal device drivers account for 49,722 lines, representing 73.9\% of the codebase, whereas declarative bindings for all three model families plus a 1,697 line shared activation and Linux adapter (used to execute the identical Model Image on Linux in \S\ref{sec:eval}) span 16,699 lines and the entire pluggable Step Policies layer occupies just \textbf{907 lines}, or 1.3\% of the system.
+% 可复用的 ring 0 内核基座与裸机设备驱动占 49,722 行（占总代码量的 73.9\%），三大模型家族的声明式绑定与用于 \S\ref{sec:eval} 在 Linux 上运行同一 Model Image 的 1,697 行共享激活及 Linux 适配层共占 16,699 行，而整个可插拔 Step 策略层仅占 \textbf{907 行}（仅占全系统的 1.3\%）。
+This compact policy footprint demonstrates that placing hardware control directly underneath semantic OS abstractions simplifies scheduling and memory tiering compared to user space engines burdened with hundreds of driver workarounds.
+% 如此紧凑的策略代码量印证了将硬件控制直接置于语义化操作系统抽象之下，相较背负数百项驱动绕行逻辑的用户态引擎，直接简化了调度与内存分层实现。
 
 \begin{table}[t]
 \centering

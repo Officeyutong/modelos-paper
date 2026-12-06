@@ -27,7 +27,7 @@ Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \
 
 General purpose operating systems enforce process and user kernel isolation to contain arbitrary programs with unpredictable control flow.
 % 通用操作系统强制执行进程与用户内核态隔离，是为了约束控制流不可预测的任意程序。
-In contrast, model serving executes a fixed compute graph over a small set of compiled operators, while weights, KV blocks, activations, and request prompts remain passive data.
+In contrast, model serving executes a fixed compute graph over a small set of compiled operators, whereas weights, KV blocks, activations, and request prompts remain passive data.
 % 与之相反，模型服务在少量已编译算子构成的固定计算图上运行，而权重、KV 块、激活与请求提示词始终是被动数据。
 Verifying a Model Image once at install time fixes control flow and operator bounds across all subsequent requests, so even corrupted or hostile weights only alter numerical model outputs and stay out of kernel state.
 % 在安装期对 Model Image 执行一次校验即可在后续全部请求中锁定控制流与算子边界，即便权重损坏或具恶意也仅改变模型数值输出，无法触及内核状态。
@@ -37,8 +37,8 @@ First, the kernel substrate is written in memory safe Rust and exposes Step Poli
 % 首先，内核基座以内存安全的 Rust 编写，且仅通过窄类型二进制接口向 Step 策略暴露只读遥测快照并接收声明式决策表，使策略无法接触原始设备或内存指针。
 Second, direct GPU page table ownership ensures that each active Instance maps only its own Model Objects and tears down VRAM mappings deterministically upon parking or request release, trapping hardware faults inside the kernel.
 % 其次，直接掌控 GPU 页表确保每个活跃 Instance 仅映射自身的 Model Object，并在停放或请求释放时确定性拆除显存映射，由内核直接捕获硬件故障。
-Third, \sys{} targets a single trust domain per dedicated AI host, and boots natively inside lightweight KVM guests with VFIO and IOMMU passthrough whenever cloud deployments require strict hardware isolation between mutually untrusted tenants.
-% 第三，\sys{} 面向每台专用 AI 主机上的单一信任域；当云部署需要在互不信任的租户间提供严格硬件隔离时，\sys{} 原生运行于带 VFIO 与 IOMMU 直通的轻量 KVM 虚拟机内。
+Third, \sys{} targets a single trust domain per dedicated AI host, and boots natively inside lightweight Kernel Virtual Machine (KVM) guests with Virtual Function I/O (VFIO) and input output memory management unit (IOMMU) passthrough whenever cloud deployments require strict hardware isolation between mutually untrusted tenants.
+% 第三，\sys{} 面向每台专用 AI 主机上的单一信任域；当云部署需要在互不信任的租户间提供严格硬件隔离时，\sys{} 原生运行于带虚拟功能 I/O（VFIO）与输入输出内存管理单元（IOMMU）直通的轻量 KVM 虚拟机内。
 
 \sys{} organizes all serving state around five reusable first class OS abstractions.
 % \sys{} 围绕五种可复用的一等操作系统抽象组织全部服务状态。
@@ -46,12 +46,14 @@ A \textbf{Model Image} is an immutable bundle carrying operator kernels verified
 % \textbf{Model Image} 是携带安装期校验算子内核、计算图配方、权重布局与分词元数据的不可变包，因此部署新模型家族仅需声明式数据。
 A \textbf{Model Instance} represents a live instantiation of an Image whose active memory placement, resident programs, and worker assignments adapt dynamically to load, supporting fast parking and waking.
 % \textbf{Model Instance} 表示 Image 的活体实例，其活跃内存放置、常驻程序与工作核分配随负载动态调整，支持快速停放与唤醒。
-A \textbf{Request} or training \textbf{Job} serves as the unit of work and object leasing, where a Request unifies prefill, decode, prefix reuse, and speculative decoding under one progress frontier and a Job leases weights, Adam optimizer moments, and update lived gradient scratch objects across forward, backward, and optimizer Steps.
-% \textbf{Request} 与训练 \textbf{Job} 共同构成工作与对象租约单位：Request 在统一进度前沿下统筹预填充、解码、前缀复用与投机解码，而 Job 则跨前向、反向与优化器 Step 租用权重、Adam 优化器动量与更新期梯度暂存对象。
-A \textbf{Model Object} represents a typed memory unit, such as a tensor, KV block, prefix snapshot, MoE expert slab, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe block extents.
-% \textbf{Model Object} 表示带类型的内存单元（如张量、KV 块、前缀快照、MoE 专家分片或程序缓冲区），在显存、主机内存与 NVMe 块区间中拥有显式物理位置。
-Finally, a \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.
-% 最后，\textbf{Step} 表示一轮执行，组织为横跨 GPU 提交、CPU 工作分片、异步 DMA 搬运与网络帧的硬件操作依赖图。
+A \textbf{Model Object} represents a typed memory unit, such as a tensor, KV block, prefix snapshot, MoE expert slab, optimizer moment, gradient buffer, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe block extents.
+% \textbf{Model Object} 表示带类型的内存单元（如张量、KV 块、前缀快照、MoE 专家分片、优化器动量、梯度缓冲区或程序缓冲区），在显存、主机内存与 NVMe 块区间中拥有显式物理位置。
+A \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.
+% \textbf{Step} 表示一轮执行，组织为横跨 GPU 提交、CPU 工作分片、异步 DMA 搬运与网络帧的硬件操作依赖图。
+Finally, a \textbf{Relocatable Canonical Program} (\S\ref{sec:design}) decouples compiled GPU command streams from fixed virtual addresses so live tensor and KV bindings patch in place across steps and switches.
+% 最后，\textbf{可重定位规范程序}将已编译 GPU 命令流与固定虚拟地址解耦，使活跃张量与 KV 绑定得以跨步骤与切换原地修补。
+Work advances through Steps via an inference \textbf{Request} or training \textbf{Job}, where a Request unifies prefill, decode, prefix reuse, and speculative decoding under one progress frontier and a Job leases weights, Adam optimizer moments, and update-lived gradient scratch objects across forward, backward, and optimizer Steps.
+% 工作通过推理 \textbf{Request} 或训练 \textbf{Job} 经由 Step 推进：Request 在统一进度前沿下统筹预填充、解码、前缀复用与投机解码，而 Job 跨前向、反向与优化器 Step 租用权重、Adam 优化器动量与更新期梯度暂存对象。
 Together, these five abstractions give the OS full semantic visibility over every byte and compute cycle while serving as a reusable foundation for building serving systems.
 % 这五种抽象共同赋予操作系统对每字节与每计算周期的完整语义可见性，同时构成构建模型服务系统的可复用底座。
 
@@ -77,8 +79,6 @@ Waking a parked Instance executes as an ordinary kernel Step composed of polled 
 % 唤醒停放态 Instance 作为普通内核 Step 执行，由轮询存储读取、流水化多引擎 DMA 搬运与 GPU 页表更新组成，复用与 token 生成完全相同的调度与完成机制。
 Model transitions therefore operate as native OS context switches that transition Instances between Active and Parked states while preserving compiled programs across switches to fulfill Goal 1, as summarized in Figure~\ref{fig:arch}(b).
 % 模型切换因此成为原生操作系统上下文切换，在跨切换保留已编译程序的同时驱动 Instance 在 Active 与 Parked 状态间快速切换，直接达成目标 1，如图~\ref{fig:arch}(b) 所示。
-Separating immutable compiled templates from transient GPU page table mappings lets both parking and waking reuse compiled programs directly.
-% 将不可变的已编译程序模板与瞬时 GPU 页表映射解耦，使停放与唤醒均可直接复用已编译程序。
 
 \subsection{Global Memory Tiers and Hardware Mechanisms}
 % 全局内存层级与硬件机制

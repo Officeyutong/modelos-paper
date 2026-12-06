@@ -12,8 +12,10 @@ Autoregressive LLM inference executes each request in two phases.
 % 自回归 LLM 推理分两个阶段执行每个请求。
 During prefill, the model processes input prompt tokens in parallel to populate per layer KV cache tensors and emit the first output token, which determines TTFT.
 % 在预填充阶段，模型并行处理输入提示词 token 以填充各层 KV 缓存张量并生成首个输出 token，从而决定 TTFT。
-During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT, while Multi Token Prediction (MTP) extends decode by drafting candidate future tokens and verifying them in a single forward pass.
-% 在解码阶段，模型每步读取历史 KV 张量并生成一个 token（决定 TPOT），而多词预测（MTP）则通过起草候选未来 token 并在单次前向传播中批量验证来扩展解码过程。
+During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT.
+% 在解码阶段，模型每步读取历史 KV 张量并生成一个 token，从而决定 TPOT。
+Multi Token Prediction (MTP) extends decode by drafting candidate future tokens and verifying them in a single forward pass.
+% 多词预测（MTP）通过起草候选未来 token 并在单次前向传播中批量验证来扩展解码过程。
 
 Modern serving fleets run three architectural families with distinct memory behavior.
 % 现代推理集群运行三类具有不同内存特征的模型架构。
@@ -30,12 +32,12 @@ Discrete GPUs expose four hardware subsystems that govern serving latency and me
 % 离散 GPU 暴露出决定服务延迟与内存效率的四大硬件子系统：
 (1)~compute kernels submit through GPFIFO command rings triggered by memory mapped doorbell registers;
 % （1）计算算子经由内存映射门铃寄存器触发的 GPFIFO 命令环提交；
-(2)~dedicated hardware copy engines execute asynchronous DMA transfers between host RAM and VRAM on independent runlists concurrently with streaming multiprocessors;
-% （2）专用硬件拷贝引擎在独立运行列表上执行主机内存与显存之间的异步 DMA 搬运，与流多处理器并发运行；
+(2)~dedicated hardware copy engines execute asynchronous direct memory access (DMA) transfers between host RAM and VRAM on independent runlists concurrently with streaming multiprocessors;
+% （2）专用硬件拷贝引擎在独立运行列表上执行主机内存与显存之间的异步直接内存访问（DMA）搬运，与流多处理器并发运行；
 (3)~the GPU memory management unit (MMU) translates addresses through hierarchical page tables supporting 4~KiB, 64~KiB, and 2~MiB large pages, raises replayable page faults on unmapped accesses, and records hardware access counters per address range; and
 % （3）GPU 内存管理单元（MMU）通过支持 4~KiB、64~KiB 与 2~MiB 大页的多级页表转换地址，在访问未映射页时触发可重放页故障，并按地址区间记录硬件访问计数器；以及
-(4)~device semaphores synchronize compute and copy queues directly in memory while runlist priorities allow latency sensitive queues to preempt background work.
-% （4）设备信号量直接在内存中同步计算与拷贝队列，同时运行列表优先级允许延迟敏感队列抢占后台任务。
+(4)~device semaphores synchronize compute and copy queues directly in memory, and runlist priorities allow latency sensitive queues to preempt background work.
+% （4）设备信号量直接在内存中同步计算与拷贝队列，运行列表优先级允许延迟敏感队列抢占后台任务。
 
 \subsection{Overhead of Process Centric OS and Driver Stacks}
 % 进程中心操作系统与驱动栈的开销
@@ -98,7 +100,7 @@ Modern interactive serving, long context agent turns, elastic multi model multip
 \draw[redarr] (proca.south) -- (proca.south |- libcuda.north);
 \draw[redarr] (procb.south) -- (procb.south |- libcuda.north);
 \draw[redarr] ($(libcuda.south west)+(0.32,0)$) -- ($(linuxk.north west)+(0.32,0)$);
-\draw[data] ($(gpudrv.north east)+(-0.32,0)$) -- ($(libcuda.south east)+(-0.32,0)$);
+\draw[redarr] ($(libcuda.south east)+(-0.32,0)$) -- ($(gpudrv.north east)+(-0.32,0)$);
 \draw[data, gray!65!black] (linuxk.south) -- (linuxk.south |- lbot.north);
 \draw[data, gray!65!black] (gpudrv.south) -- (gpudrv.south |- lbot.north);
 
@@ -111,7 +113,7 @@ Modern interactive serving, long context agent turns, elastic multi model multip
 % Upper layer: Pluggable Serving Layer
 \node[topbox, fill=orange!12] (policy) at (8.75, 4.86) {%
   \textbf{Step Policies}\\
-  {\footnotesize Stateless Pure Functions (907 LOC)}%
+  {\footnotesize Stateless Pure Functions}%
 };
 \node[topbox, fill=green!10] (images) at (14.50, 4.86) {%
   \textbf{Model Images}\\
@@ -169,13 +171,14 @@ Modern interactive serving, long context agent turns, elastic multi model multip
 \draw[ctrl] ($(hw3.north east)+(-0.15,0)$) -- ($(mem.south west)+(0.45,0)$);
 
 % Compact legend
-\draw[data] (2.4, -0.52) -- (3.0, -0.52) node[right, text=black, font=\scriptsize]{Data / execution};
-\draw[ctrl] (6.1, -0.52) -- (6.7, -0.52) node[right, text=black, font=\scriptsize]{Policy tables / telemetry};
-\draw[wall] (10.8, -0.52) -- (11.3, -0.52);
-\draw[trust] (11.4, -0.52) -- (11.9, -0.52) node[right, text=black, font=\scriptsize]{Runtime wall vs. install time check};
+\draw[redarr] (0.5, -0.52) -- (1.1, -0.52) node[right, text=black, font=\scriptsize]{Syscall / ioctl crossing};
+\draw[data] (4.3, -0.52) -- (4.9, -0.52) node[right, text=black, font=\scriptsize]{Direct execution / data};
+\draw[ctrl] (8.2, -0.52) -- (8.8, -0.52) node[right, text=black, font=\scriptsize]{Policy tables / telemetry};
+\draw[wall] (12.4, -0.52) -- (12.85, -0.52);
+\draw[trust] (12.95, -0.52) -- (13.4, -0.52) node[right, text=black, font=\scriptsize]{Wall vs. install check};
 \end{tikzpicture}
-\caption{Architectural contrast between conventional serving stacks and \sys{}. Panel~(a) shows how isolated processes, proprietary user space libcuda runtimes, Linux VFS and page cache layers, and ioctl scoped GPU kernel drivers split model semantics from hardware control. Panel~(b) shows how \sys{} verifies Model Images once at install time and unifies a reusable ring 0 kernel substrate over direct GPU and I/O hardware beneath pluggable 907 line Step Policies, turning model park and wake into fast Active and Parked transitions.}
-% 传统服务栈与 \sys{} 的架构对比：子图~(a) 展示孤立进程、闭源用户态 libcuda 运行时、Linux VFS 与页缓存以及 ioctl 隔离的 GPU 内核驱动如何将模型语义与硬件控制割裂；子图~(b) 展示 \sys{} 如何在安装期一次性校验 Model Image，并在仅 907 行的可插拔 Step 策略之下统一直接驱动 GPU 与 I/O 硬件的可复用 ring 0 内核基座，将模型停放与唤醒转化为快速的 Active 与 Parked 切换。
+\caption{Architectural contrast between conventional serving stacks and \sys{}. Panel~(a) shows how isolated processes, proprietary user space libcuda runtimes, Linux virtual file system (VFS) and page cache layers, and ioctl scoped GPU kernel drivers split model semantics from hardware control. Panel~(b) shows how \sys{} verifies Model Images once at install time and unifies a reusable ring 0 kernel substrate over direct GPU and I/O hardware beneath pluggable stateless Step Policies, turning model park and wake into fast Active and Parked transitions.}
+% 传统服务栈与 \sys{} 的架构对比：子图~(a) 展示孤立进程、闭源用户态 libcuda 运行时、Linux 虚拟文件系统（VFS）与页缓存以及 ioctl 隔离的 GPU 内核驱动如何将模型语义与硬件控制割裂；子图~(b) 展示 \sys{} 如何在安装期一次性校验 Model Image，并在可插拔无状态 Step 策略之下统一直接驱动 GPU 与 I/O 硬件的可复用 ring 0 内核基座，将模型停放与唤醒转化为快速的 Active 与 Parked 切换。
 \label{fig:arch}
 \end{figure*}
 
@@ -192,12 +195,12 @@ At the same time, per process CUDA contexts, driver runtime arenas, user space c
 % 沉重的进程生命周期与静态图。
 On Linux, each model server binds to an OS process and a heavyweight CUDA driver context holding private memory pools, driver modules, and CUDA graphs specialized for fixed shapes.
 % 在 Linux 上，每个模型服务都绑定到一个操作系统进程与沉重的 CUDA 驱动上下文，持有私有显存池、驱动模块及针对固定形状特化的 CUDA 图。
-Starting or switching a model traverses the virtual file system (VFS), the Linux page cache, pinned host staging buffers, GPU allocator initialization, and graph capture.
-% 启动或切换模型需要穿越虚拟文件系统（VFS）、Linux 页缓存、锁页主机暂存缓冲区、GPU 分配器初始化与图捕获流程。
-On our RTX~5090 testbed, cold starting even a 0.6B model takes 28.54~s via Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, 58.67~s in SGLang, and 72.87~s in ServerlessLLM~\cite{fu2024serverlessllm}.
-% 在我们的 RTX~5090 测试平台上，冷启动哪怕一个 0.6B 模型在用户态检查点恢复（CRIU）中也需 28.54~s、在 SGLang 中需 58.67~s、在 ServerlessLLM 中需 72.87~s。
-At larger scales, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM, while cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh takes 31.08~s to ready and 31.82~s to first token.
-% 在更大规模上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s，冷启动 GLM-4.7-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 需 31.08~s 就绪且 31.82~s 输出首词。
+Starting or switching a model traverses the VFS, the Linux page cache, pinned host staging buffers, GPU allocator initialization, and graph capture.
+% 启动或切换模型需要穿越 VFS、Linux 页缓存、锁页主机暂存缓冲区、GPU 分配器初始化与图捕获流程。
+On our RTX~5090 testbed, cold starting even a 0.6B model takes 28.54~s via CRIU~\cite{criu}, 58.67~s in SGLang, and 72.87~s in ServerlessLLM~\cite{fu2024serverlessllm}.
+% 在我们的 RTX~5090 测试平台上，冷启动哪怕一个 0.6B 模型在 CRIU 中也需 28.54~s、在 SGLang 中需 58.67~s、在 ServerlessLLM 中需 72.87~s。
+At larger scales, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM, whereas cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh takes 31.08~s to ready and 31.82~s to first token.
+% 在更大规模上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s，而冷启动 GLM-4.7-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 需 31.08~s 就绪且 31.82~s 输出首词。
 Native C++ engines still spend tens of seconds because driver contexts, physical weight layouts, and CUDA graphs embed process virtual addresses inside captured command buffers, so parking a model or changing placement forces graph recapture or fragile user space graph caches.
 % 原生 C++ 引擎仍需数十秒，因为驱动上下文、物理权重布局与 CUDA 图将进程虚拟地址直接编码进捕获的命令缓冲区，导致停放模型或变更物理放置必须重录图或依赖脆弱的用户态图缓存。
 Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to single process CUDA contexts that cannot share scratch arenas or KV slabs globally across models.
@@ -213,8 +216,8 @@ Delegating faults to NVIDIA Unified Virtual Memory leaves migration blind to lay
 % 将页故障委托给 NVIDIA 统一虚拟内存会使迁移决策对层执行顺序、KV 生命周期与 MoE 路由输出一无所知。
 Conversely, user space engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, faults, or copy engine runlists, forcing complex user space emulation.
 % 反之，用户态引擎了解每个张量、KV 块、前缀树节点与路由专家，却缺乏对 GPU 页表、页故障与拷贝引擎运行列表的直接控制权，被迫构建复杂的用户态模拟层。
-For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used (LRU) graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.
-% 例如，Strata 将 MoE 分层逻辑分散在五个源文件与 760 个环境变量开关中，并结合手动算子修补与最近最少使用（LRU）图缓存；SGLang 则维护九种前向模式与固定调度器枚举。
+For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used graph caches, whereas SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.
+% 例如，Strata 将 MoE 分层逻辑分散在五个源文件与 760 个环境变量开关中，并结合手动算子修补与最近最少使用图缓存，而 SGLang 则维护九种前向模式与固定调度器枚举。
 Across processes, isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown, leaving extensions such as ServerlessLLM, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} bound by opaque driver handles and process scoped CUDA contexts.
 % 跨进程场景下，隔离把全局显存协调变成了粗粒度的进程间通信或整进程销毁，使 ServerlessLLM、kvcached 与 Aegaeon 等扩展仍受制于不透明驱动句柄与进程级 CUDA 上下文。
 
@@ -227,10 +230,10 @@ Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw har
 % Exokernel 与库操作系统架构向不可信用户库暴露裸硬件，但其目标为通用 CPU、磁盘与网络复用，而非统一的 GPU MMU 与数十 GiB 张量生命周期管理。
 Unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} link a POSIX application and kernel into ring 0 to remove system call overhead, yet retain threads, anonymous pages, and proprietary libcuda stacks that remain blind to model objects.
 % Unikernel 将 POSIX 应用与内核链接至 ring 0 以消除系统调用开销，却仍保留线程、匿名页与对模型对象盲视的闭源 libcuda 栈。
-Extending Linux with a kernel module over NVIDIA's open source GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU while user space engines retain proprietary libcuda contexts and CUDA graphs pinned to virtual addresses across an ioctl boundary.
-% 即使基于 NVIDIA 开源 GPU 内核模块扩展 Linux，Linux 虚拟内存、页缓存与 CPU 调度器仍与 GPU MMU 割裂，且用户态引擎仍隔着 ioctl 边界保留闭源 libcuda 上下文与绑定虚拟地址的 CUDA 图。
-Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the first class model native abstractions introduced by \sys{} (\S\ref{sec:design}).
-% 表~\ref{tab:paradigm} 对比了面向进程的操作系统抽象与 \sys{} 引入的一等模型原生抽象（\S\ref{sec:design}）。
+Extending Linux with a kernel module over NVIDIA's open source GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU, whereas user space engines retain proprietary libcuda contexts and CUDA graphs pinned to virtual addresses across an ioctl boundary.
+% 即使基于 NVIDIA 开源 GPU 内核模块扩展 Linux，Linux 虚拟内存、页缓存与 CPU 调度器仍与 GPU MMU 割裂，而用户态引擎仍隔着 ioctl 边界保留闭源 libcuda 上下文与绑定虚拟地址的 CUDA 图。
+Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the model native abstractions and mechanisms introduced by \sys{} (\S\ref{sec:design}).
+% 表~\ref{tab:paradigm} 对比了面向进程的操作系统抽象与 \sys{} 引入的模型原生抽象及机制（\S\ref{sec:design}）。
 
 \begin{table}[t]
 \centering
@@ -245,9 +248,9 @@ Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the 
 \midrule
 Executable & \textbf{Model Image} & Verified once at install and reused directly \\
 Process and CUDA context & \textbf{Model Instance} & Shares global VRAM with fast park and wake \\
-Process context switch & \textbf{Model Context Switch} & Swaps live models in 45.5 to 735~ms \\
+Static CUDA graphs & \textbf{Relocatable Programs} & Patches live addresses for 45.5 to 735~ms wake \\
 Anonymous 4~KiB pages & \textbf{Model Objects} & Direct 2~MiB GPU MMU, faults, and DMA \\
-User flags and heuristics & \textbf{Step Policies} & Pure functions writing global tables \\
+Thread scheduler \& flags & \textbf{Steps \& Step Policies} & Pure functions writing global tables \\
 \bottomrule
 \end{tabular}
 \end{table}

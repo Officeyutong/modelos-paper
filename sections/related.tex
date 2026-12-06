@@ -4,8 +4,8 @@
 
 \paragraph{Specialized operating systems and unikernels.}
 % 专用操作系统与 Unikernel。
-Exokernel~\cite{engler1995exokernel} exposes raw hardware resources safely to library operating systems, while unikernels~\cite{madhavapeddy2013unikernels} and UKL~\cite{raza2023ukl} link applications directly into ring 0 to remove system call crossings.
-% Exokernel 将裸硬件资源安全暴露给库操作系统，而 unikernel 与 UKL 将应用直接链接进 ring 0 以消除系统调用穿越。
+Exokernel~\cite{engler1995exokernel} exposes raw hardware resources safely to library operating systems, whereas unikernels~\cite{madhavapeddy2013unikernels} and Unikernel Linux (UKL)~\cite{raza2023ukl} link applications directly into ring 0 to remove system call crossings.
+% Exokernel 将裸硬件资源安全暴露给库操作系统，而 unikernel 与 Unikernel Linux（UKL）将应用直接链接进 ring 0 以消除系统调用穿越。
 These systems retain POSIX abstractions such as threads, anonymous virtual memory pages, and file descriptors, and leave discrete GPUs behind proprietary libcuda runtimes and vendor driver stacks.
 % 这些系统均保留线程、匿名虚拟内存页与文件描述符等 POSIX 抽象，并将离散 GPU 留在闭源 libcuda 运行时与厂商驱动栈之后。
 \sys{} extends the bare metal specialization philosophy to dedicated GPU hosts by elevating Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate below pluggable Step Policies.
@@ -15,7 +15,7 @@ These systems retain POSIX abstractions such as threads, anonymous virtual memor
 % 内核旁路数据平面。
 Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Demikernel~\cite{zhang2021demikernel}, Shenango~\cite{ousters2019shenango}, and Caladan~\cite{fried2020caladan} accelerate networking, storage, and CPU core allocation for microsecond scale RPC services through polling and direct device queues.
 % Arrakis、IX、Demikernel、Shenango 与 Caladan 通过轮询与直连设备队列为微秒级 RPC 服务加速网络、存储与 CPU 核分配。
-While \sys{} adopts polled execution for network and NVMe queues, these systems target CPU bound datacenter microservices and lack GPU page table ownership, relocatable GPU command streams, and gigabyte scale model lifecycle transitions.
+Although \sys{} adopts polled execution for network and NVMe queues, these systems target CPU bound datacenter microservices and lack GPU page table ownership, relocatable GPU command streams, and gigabyte scale model lifecycle transitions.
 % 尽管 \sys{} 同样对网卡与 NVMe 队列采用轮询执行，上述系统面向 CPU 密集型数据中心微服务，缺少 GPU 页表所有权、可重定位 GPU 命令流与数十 GB 级模型生命周期切换能力。
 \sys{} brings direct polled control to GPU compute rings, independent copy engines, GPU 2~MiB page tables, replayable page faults, and hardware access counters.
 % \sys{} 将直接轮询控制拓展至 GPU 计算环、独立拷贝引擎、GPU 2~MiB 页表、可重放页故障与硬件访问计数器。

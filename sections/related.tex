@@ -6,8 +6,8 @@
 % 专用操作系统与 Unikernel。
 Exokernel~\cite{engler1995exokernel} exposes raw hardware resources safely to library operating systems, while unikernels~\cite{madhavapeddy2013unikernels} and UKL~\cite{raza2023ukl} link applications directly into ring 0 to remove system call crossings.
 % Exokernel 将裸硬件资源安全暴露给库操作系统，而 unikernel 与 UKL 将应用直接链接进 ring 0 以消除系统调用穿越。
-These systems retain POSIX abstractions such as threads, anonymous virtual memory pages, and file descriptors, and leave discrete GPUs behind closed vendor drivers.
-% 这些系统均保留线程、匿名虚拟内存页与文件描述符等 POSIX 抽象，并将离散 GPU 留在封闭厂商驱动之后。
+These systems retain POSIX abstractions such as threads, anonymous virtual memory pages, and file descriptors, and leave discrete GPUs behind proprietary libcuda runtimes and vendor driver stacks.
+% 这些系统均保留线程、匿名虚拟内存页与文件描述符等 POSIX 抽象，并将离散 GPU 留在闭源 libcuda 运行时与厂商驱动栈之后。
 \sys{} extends the bare metal specialization philosophy to dedicated GPU hosts by elevating Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate below pluggable Step Policies.
 % \sys{} 将裸机专有化理念拓展至专用 GPU 主机，在可插拔 Step 策略之下的可复用 ring 0 基座中将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为一等操作系统抽象。
 

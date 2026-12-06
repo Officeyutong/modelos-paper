@@ -4,8 +4,8 @@
 
 \sys{} replaces process oriented OS and driver stacks with reusable model native OS abstractions while keeping serving policies and model declarations cleanly separable inside ring 0.
 % \sys{} 用可复用的模型原生操作系统抽象替代了面向进程的操作系统与驱动栈，并在 ring 0 内部保持服务策略与模型声明的清晰分离。
-Figure~\ref{fig:arch} illustrates this two layer structure.
-% 图~\ref{fig:arch} 展示了这一双层结构。
+Figure~\ref{fig:arch} contrasts conventional Linux and vendor GPU serving stacks in panel~(a) against the two layer ring 0 architecture of \sys{} in panel~(b).
+% 图~\ref{fig:arch} 在子图~(a) 与~(b) 中对比了传统 Linux 加厂商 GPU 服务栈与 \sys{} 的 ring 0 双层架构。
 The lower layer, the \textbf{\sys{} kernel substrate}, provides five first class OS abstractions over bare hardware.
 % 下层为 \textbf{\sys{} 内核基座}，直接在裸机硬件之上提供五种一等操作系统抽象。
 The upper layer, the \textbf{pluggable serving layer}, supplies declarative Model Images and stateless Step Policies that allow engineers to add new model architectures or replace scheduling and tiering policies atop the same kernel substrate.
@@ -13,80 +13,14 @@ The upper layer, the \textbf{pluggable serving layer}, supplies declarative Mode
 When an inference request arrives over the network, the polling owner core parses and tokenizes it, queries the active Step Policies for admission and memory placement tables, binds a Relocatable Canonical Program to live Model Objects in the substrate, rings the GPU doorbell, and streams generated tokens directly back to the client upon completion.
 % 当推理请求经网络到达时，轮询主控核对其进行解析与分词，向当前 Step 策略查询准入与内存放置表，将可重定位规范程序绑定到基座中的活跃 Model Object 上，敲响 GPU 门铃，并在完成后将生成的 token 直接流式返回给客户端。
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[
-  font=\small,
-  topbox/.style={draw, rounded corners=3pt, align=center, inner sep=6pt, minimum height=1.0cm},
-  core/.style={draw, rounded corners=3pt, align=center, inner sep=6pt, minimum height=1.05cm},
-  hw/.style={draw, rounded corners=3pt, align=center, inner sep=5pt, fill=gray!14, minimum height=0.72cm},
-  data/.style={-{Stealth[length=5.5pt]}, thick, blue!65!black},
-  ctrl/.style={-{Stealth[length=5.5pt]}, thick, orange!80!black, dashed}
-]
-% Upper layer: Pluggable Serving Layer (2 clean boxes)
-\node[topbox, fill=orange!12, text width=6.8cm] (policy) at (3.9, 4.15) {%
-  \textbf{Step Policies}\\{\footnotesize Stateless Pure Functions}%
-};
-\node[topbox, fill=green!10, text width=6.8cm] (images) at (12.1, 4.15) {%
-  \textbf{Model Images}\\{\footnotesize Verified Graphs \& Layouts}%
-};
-
-% Lower layer: Reusable Kernel Substrate (3 clean boxes)
-\node[core, fill=blue!10, text width=4.3cm] (owner) at (2.65, 2.00) {%
-  \textbf{Polling Owner Core}\\{\footnotesize HTTP \& Tokenizer}%
-};
-\node[core, fill=blue!10, text width=4.5cm] (step) at (8.00, 2.00) {%
-  \textbf{Step Engine}\\{\footnotesize Relocatable Programs}%
-};
-\node[core, fill=purple!10, text width=4.5cm] (mem) at (13.35, 2.00) {%
-  \textbf{Global Memory}\\{\footnotesize Instances \& Objects}%
-};
-
-% Clean dashed boundaries
-\begin{scope}[on background layer]
-  \node[draw=orange!75!black, dashed, thick, rounded corners=4pt, inner xsep=11pt, inner ysep=13pt, fit=(policy)(images), fill=orange!3] (upper) {};
-  \node[font=\footnotesize\bfseries, text=orange!75!black, anchor=west, fill=white, inner sep=2pt] at ($(upper.north west)+(0.25,0)$) {Pluggable Serving Layer};
-  \node[draw=blue!70!black, dashed, thick, rounded corners=4pt, inner xsep=11pt, inner ysep=13pt, fit=(owner)(step)(mem), fill=blue!3] (lower) {};
-  \node[font=\footnotesize\bfseries, text=blue!70!black, anchor=west, fill=white, inner sep=2pt] at ($(lower.north west)+(0.25,0)$) {Reusable Kernel Substrate (Ring 0)};
-\end{scope}
-
-% Bottom hardware row (4 crisp single-line/minimal boxes)
-\node[hw, text width=3.3cm] (hw1) at (2.10, 0.15) {\textbf{NIC \& NVMe}};
-\node[hw, text width=3.3cm] (hw2) at (6.05, 0.15) {\textbf{GPU Compute}};
-\node[hw, text width=3.3cm] (hw3) at (10.00, 0.15) {\textbf{GPU MMU}};
-\node[hw, text width=3.3cm] (hw4) at (13.95, 0.15) {\textbf{Copy \& CPUs}};
-
-% Arrows (minimal, crisp, zero overlap)
-\draw[ctrl] ($(policy.south)+(2.1,0)$) -- node[left, font=\footnotesize, text=orange!80!black, fill=white, inner sep=1.5pt]{tables} ($(step.north)+(-2.0,0)$);
-\draw[ctrl] ($(mem.north west)+(0.6,0)$) -- ++(0, 0.78) -| node[pos=0.25, above, font=\footnotesize, text=orange!80!black, fill=white, inner sep=1.5pt]{telemetry} ($(policy.south east)+(-0.6,0)$);
-\draw[data] (images.south) -- node[right, font=\footnotesize, text=blue!65!black, fill=white, inner sep=1.5pt]{recipes} (mem.north -| images.south);
-
-\draw[data] (owner.east) -- (step.west);
-\draw[data] (step.east) -- (mem.west);
-
-\draw[data] (owner.south -| hw1) -- (hw1.north);
-\draw[data] (step.south -| hw2) -- (hw2.north);
-\draw[data] (step.south -| hw3) -- (hw3.north);
-\draw[data] (mem.south -| hw4) -- (hw4.north);
-\draw[ctrl] (hw3.north east) -- ($(mem.south west)+(0.6,0)$);
-
-% Compact legend
-\draw[data] (4.3, -0.62) -- (5.0, -0.62) node[right, text=black, font=\footnotesize]{Data / execution};
-\draw[ctrl] (8.8, -0.62) -- (9.5, -0.62) node[right, text=black, font=\footnotesize]{Policy tables / telemetry};
-\end{tikzpicture}
-\caption{\sys{} two layer architecture in ring 0. Pluggable Step Policies and install time verified Model Images sit above a reusable kernel substrate that drives NIC, NVMe, GPU compute, GPU MMU, copy engines, and CPU workers directly.}
-% \sys{} 的 ring 0 双层架构：可插拔 Step 策略与安装期校验的 Model Image 位于可复用内核基座之上，直接驱动网卡、NVMe、GPU 计算、GPU MMU、拷贝引擎与 CPU 工作核。
-\label{fig:arch}
-\end{figure*}
-
 Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
 % 源自研究动机（\S\ref{sec:motivation}）的三大设计目标主导了 \sys{} 的架构：
 (1)~\textbf{Goal 1, fast model context switches}, which reduces model cold start, parking, and activation from tens of seconds to milliseconds by decoupling command streams compiled for the GPU from fixed virtual addresses;
 % （1）\textbf{目标 1，快速模型上下文切换}，通过将编译后的 GPU 命令流与固定虚拟地址解耦，把模型冷启动、停放与激活从数十秒压至毫秒级；
 (2)~\textbf{Goal 2, global model aware memory and simple policies}, which coordinates VRAM, host RAM, and NVMe across all models through direct hardware mechanisms controlled by stateless policies; and
 % （2）\textbf{目标 2，全局模型感知内存与极简策略}，借助无状态策略直接控制硬件机制，跨全部模型统筹显存、主机内存与 NVMe；以及
-(3)~\textbf{Goal 3, unified multi architecture execution}, which serves dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.
-% （3）\textbf{目标 3，统一多架构执行}，通过单一内核执行路径服务稠密、混合循环注意力与超显存稀疏 MoE 模型并保持具竞争力的稳态性能。
+(3)~\textbf{Goal 3, low overhead multi architecture execution}, which returns full GPU memory and zero interrupt execution to dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel path.
+% （3）\textbf{目标 3，低开销多架构统一执行}，通过单一内核路径为稠密、混合循环注意力与超显存稀疏 MoE 模型归还完整显存与零中断执行能力。
 
 \subsection{Trust Model, Safety, and First Class Abstractions}
 % 信任模型、安全性与一等操作系统抽象
@@ -141,32 +75,10 @@ Because compiled program templates remain independent of transient physical plac
 % 由于已编译程序模板不依赖瞬时物理放置，停放活跃 Model Instance 只需拆除其 GPU 页表映射即可立刻回收显存，同时保留主机内存权重状态与程序模板。
 Waking a parked Instance executes as an ordinary kernel Step composed of polled storage reads, pipelined multi engine DMA transfers, and GPU page table updates through the identical scheduling and completion machinery used for token generation.
 % 唤醒停放态 Instance 作为普通内核 Step 执行，由轮询存储读取、流水化多引擎 DMA 搬运与 GPU 页表更新组成，复用与 token 生成完全相同的调度与完成机制。
-Model transitions therefore operate as native OS context switches that preserve compiled programs across switches and fulfill Goal 1, as illustrated in Figure~\ref{fig:lifecycle}.
-% 模型切换因此成为跨切换保留已编译程序的原生操作系统上下文切换，直接达成目标 1，如图~\ref{fig:lifecycle} 所示。
+Model transitions therefore operate as native OS context switches that transition Instances between Active and Parked states while preserving compiled programs across switches to fulfill Goal 1, as summarized in Figure~\ref{fig:arch}(b).
+% 模型切换因此成为原生操作系统上下文切换，在跨切换保留已编译程序的同时驱动 Instance 在 Active 与 Parked 状态间快速切换，直接达成目标 1，如图~\ref{fig:arch}(b) 所示。
 Separating immutable compiled templates from transient GPU page table mappings lets both parking and waking reuse compiled programs directly.
 % 将不可变的已编译程序模板与瞬时 GPU 页表映射解耦，使停放与唤醒均可直接复用已编译程序。
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[
-  font=\small,
-  state/.style={draw, rounded corners=3pt, align=center, inner sep=5pt, text width=2.85cm, minimum height=1.05cm},
-  stepbox/.style={draw, rounded corners=3pt, align=center, inner sep=5pt, fill=orange!10, text width=7.4cm},
-  arr/.style={-{Stealth[length=5.5pt]}, thick, blue!65!black}
-]
-\node[state, fill=green!10] (active) at (-2.30, 2.05) {\textbf{Active}\\{\footnotesize VRAM Mapped}};
-\node[state, fill=purple!10] (parked) at (2.30, 2.05) {\textbf{Parked}\\{\footnotesize RAM Templates}};
-
-\node[stepbox] (wake) at (0, 0.25) {\textbf{Wake Step:} Async DMA $\rightarrow$ Map 2~MiB $\rightarrow$ Patch};
-
-\draw[arr] (active.east) -- node[above=2pt, font=\footnotesize\bfseries, text=blue!65!black]{Park} node[below=2pt, font=\footnotesize]{Unmap} (parked.west);
-\draw[arr] (parked.south) -- (wake.north -| parked.south);
-\draw[arr] (wake.north -| active.south) -- (active.south);
-\end{tikzpicture}
-\caption{Model context switch lifecycle in \sys{}. Parking unmaps GPU page tables to reclaim VRAM while retaining host RAM weights and relocatable templates. Waking executes as an ordinary kernel Step to DMA weights, install 2~MiB mappings, and patch live addresses in place.}
-% \sys{} 中的模型上下文切换生命周期：停放仅解除 GPU 页表映射以回收显存并保留主机内存权重与可重定位模板；唤醒作为普通内核 Step 执行 DMA 搬运、安装 2~MiB 映射并原地修补实时地址。
-\label{fig:lifecycle}
-\end{figure}
 
 \subsection{Global Memory Tiers and Hardware Mechanisms}
 % 全局内存层级与硬件机制

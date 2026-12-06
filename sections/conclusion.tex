@@ -2,8 +2,8 @@
 % 结论
 \label{sec:conclusion}
 
-Dedicated AI servers execute large models as their primary workload, yet conventional stacks trap serving inside process oriented operating systems and closed GPU drivers that separate semantics from hardware control.
-% 专用 AI 服务器以大模型作为核心负载，而传统软件栈却将服务困在割裂语义与硬件控制的进程操作系统及封闭 GPU 驱动之中。
+Dedicated AI servers execute large models as their primary workload, yet conventional stacks trap serving inside process oriented operating systems and proprietary libcuda stacks that separate semantics from hardware control.
+% 专用 AI 服务器以大模型作为核心负载，而传统软件栈却将服务困在割裂语义与硬件控制的进程操作系统及闭源 libcuda 栈之中。
 We presented \sys{}, a standalone model native operating system in 67,328 lines of Rust and 4.27~MiB of kernel text that elevates Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions in a reusable ring 0 substrate below pluggable Step Policies.
 % 我们提出了 \sys{}，一个 67,328 行 Rust、4.27~MiB 内核代码段的独立模型原生操作系统，在可插拔 Step 策略之下的可复用 ring 0 基座中将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为一等操作系统抽象。
 Across Intel Core Ultra 9 285K and RTX~5090 evaluations spanning Qwen3-0.6B/8B, Qwen3.5-27B, and GLM-4.7-Flash, \sys{} reclaims 31.44~GiB of usable VRAM to serve 3.05$\times$ longer 48K contexts, speeds up cold starts by 4.1$\times$ over CRIU, 8.4$\times$ over SGLang, and up to 71.7$\times$ over vLLM, and wakes parked models in 45.5 to 735~ms, up to 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than Strata.

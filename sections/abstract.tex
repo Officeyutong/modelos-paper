@@ -7,10 +7,10 @@ These penalties stem from general purpose OS abstractions built for arbitrary pr
 % 这些代价源于为任意程序而建的通用操作系统抽象，它将 GPU 硬件留在盲视内核中，而将模型语义困在用户态进程、闭源 GPU 运行时与绑定地址的静态图内。
 Existing serving frameworks hold model semantics without hardware control above opaque runtimes, whereas specialized operating systems and kernel bypass dataplanes approach bare hardware yet keep general purpose abstractions and leave GPUs behind vendor driver stacks.
 % 现有服务框架握有模型语义却在不透明运行时之上缺乏硬件控制，而特化操作系统与内核旁路数据平面虽贴近裸硬件，却仍保留通用抽象并将 GPU 留在厂商驱动栈之后。
-We argue that dedicated AI hosts should replace processes, virtual memory pages, files, and thread schedulers with first class model abstractions, namely model images, instances, typed memory objects, steps, and relocatable GPU programs, uniting workload semantics with direct hardware control to make serving policies both simpler and stronger.
-% 我们主张专用 AI 主机应以模型一等抽象——模型镜像、实例、类型化内存对象、执行步与可重定位 GPU 程序——取代进程、虚拟内存页、文件与线程调度器，将负载语义与直接硬件控制统一起来，使服务策略既更简单又更强。
-We present \sys{}, a standalone Rust OS without processes, user space, or a file system whose reusable kernel substrate turns relocatable programs into millisecond model context switches and exposes direct GPU and I/O control to pluggable stateless policies.
-% 我们提出独立 Rust 操作系统 \sys{}，它无进程、无用户态、无文件系统，其可复用内核基座将可重定位程序转化为毫秒级模型上下文切换，并将直接 GPU 与 I/O 控制暴露给可插拔无状态策略。
+We argue that dedicated AI hosts should replace processes, user space, files, and thread schedulers with first class model abstractions, namely model images, instances, typed memory objects, steps, and relocatable GPU programs, uniting workload semantics with direct hardware control to make serving policies both simpler and stronger.
+% 我们主张专用 AI 主机应以模型一等抽象——模型镜像、实例、类型化内存对象、执行步与可重定位 GPU 程序——取代进程、用户态、文件与线程调度器，将负载语义与直接硬件控制统一起来，使服务策略既更简单又更强。
+We present \sys{}, a standalone Rust OS whose reusable kernel substrate turns relocatable programs into millisecond model context switches and exposes direct GPU and I/O control to pluggable stateless policies.
+% 我们提出独立 Rust 操作系统 \sys{}，其可复用内核基座将可重定位程序转化为毫秒级模型上下文切换，并将直接 GPU 与 I/O 控制暴露给可插拔无状态策略。
 Evaluated against Linux serving stacks and the identical model image on Linux, \sys{} cuts first token latency by 13.1\% with zero interrupts, speeds up short requests by 2.4$\times$ and sparse models by 14.83$\times$, gains 36.2$\times$ from GPU page faults, expands context length by 3.05$\times$, lowers eight model latency by 4.46$\times$, and accelerates cold starts and activations by up to 71.7$\times$ and 299$\times$.
 % 对比 Linux 服务栈与 Linux 上完全相同的模型镜像，\sys{} 将首字延迟降低 13.1\% 且实现零中断，将短请求加速 2.4 倍、稀疏模型加速 14.83 倍，从 GPU 页故障获得 36.2 倍加速，将上下文长度扩展 3.05 倍，将八模型延迟压低 4.46 倍，并将冷启动与激活最高加速 71.7 倍与 299 倍。
 \end{abstract}

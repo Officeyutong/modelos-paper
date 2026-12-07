@@ -11,7 +11,7 @@ Because request arrivals across models are bursty and skewed in agentic and mult
 
 However, elastic model multiplexing and oversubscribed MoE serving expose severe lifecycle and memory latency on existing serving stacks.
 % 然而，弹性多模型复用与超显存 MoE 服务在现有服务栈上暴露出严重的生命周期与显存延迟瓶颈。
-On an RTX~5090 host, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while bringing up Strata~\cite{strata2025} for GLM-4.7-Flash takes 31.08~s to reach ready state.
+On an RTX~5090 host, cold starting Qwen3.5-27B~\cite{qwen2026qwen35} takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while bringing up Strata~\cite{strata2025} for GLM-4.7-Flash~\cite{zeng2025glm45} takes 31.08~s to reach ready state.
 % 在 RTX~5090 主机上，冷启动 Qwen3.5-27B 在 llama.cpp 中需要 36.24~s、在 vLLM 中需要 678.48~s，而为 GLM-4.7-Flash 拉起 Strata 需要 31.08~s 才能就绪。
 When multiple models share one GPU, holding idle models resident locks gigabytes of VRAM inside private pools, whereas tearing down a server triggers tens of seconds of startup delay upon the next burst.
 % 当多个模型共享单张 GPU 时，保持空闲模型驻留会把数 GiB 显存锁在私有内存池中，而销毁服务又会在下一次请求突发时招致数十秒的启动延迟。

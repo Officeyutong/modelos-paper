@@ -4,8 +4,8 @@
 
 When a single dense model runs exclusively on one GPU for hours, general purpose OS abstractions stay off the critical path because startup happens once and one process owns all VRAM.
 % 当单个稠密模型独占一张 GPU 持续运行数小时，通用操作系统抽象并不会落入关键路径，因为启动只发生一次且单个进程独占全部显存。
-Elastic multi model multiplexing and oversubscribed MoE serving invert this workload pattern, requiring tens of gigabytes of model state to transition across VRAM, host RAM, and NVMe in milliseconds.
-% 弹性多模型复用与超显存 MoE 服务彻底反转了这一负载模式，要求数十 GB 的模型状态在毫秒级跨越显存、主机内存与 NVMe 迁移。
+Elastic multi model multiplexing and oversubscribed MoE serving invert this workload pattern, \kx{requiring tens of gigabytes of model state to move across VRAM, host RAM, and NVMe whenever demand shifts.}
+% 弹性多模型复用与超显存 MoE 服务彻底反转了这一负载模式，要求数十 GB 的模型状态随着负载变化跨越显存、主机内存与 NVMe 迁移。
 Under these workloads, running serving engines above Linux and closed GPU drivers encounters three structural obstacles rooted in the semantic and hardware split shown in Figure~\ref{fig:motivation}.
 % 在此类负载下，将推理引擎叠放在 Linux 与封闭 GPU 驱动之上会遭遇三大结构性障碍，其根源在于图~\ref{fig:motivation} 所示的语义与硬件割裂。
 
@@ -43,43 +43,66 @@ Under these workloads, running serving engines above Linux and closed GPU driver
 \subsection{Heavyweight Process Lifecycle and Static Graphs}
 % 沉重的进程生命周期与静态图
 
-On Linux, each model server binds to an OS process and a heavyweight CUDA driver context holding private memory pools, driver modules, and CUDA graphs specialized for fixed shapes.
+% On Linux, each model server binds to an OS process and a heavyweight CUDA driver context holding private memory pools, driver modules, and CUDA graphs specialized for fixed shapes.
 % 在 Linux 上，每个模型服务都绑定到一个操作系统进程与沉重的 CUDA 驱动上下文，持有私有显存池、驱动模块及针对固定形状特化的 CUDA 图。
-Starting or switching a model traverses the virtual file system (VFS), the Linux page cache, pinned host staging buffers, GPU allocator initialization, and graph capture.
+% Starting or switching a model traverses the virtual file system (VFS), the Linux page cache, pinned host staging buffers, GPU allocator initialization, and graph capture.
 % 启动或切换模型需要穿越虚拟文件系统（VFS）、Linux 页缓存、锁页主机暂存缓冲区、GPU 分配器初始化与图捕获流程。
-On our RTX~5090 testbed, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh takes 31.08~s to ready and 31.82~s to first token.
+% On our RTX~5090 testbed, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, while cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh takes 31.08~s to ready and 31.82~s to first token.
 % 在我们的 RTX~5090 测试平台上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s，而冷启动 GLM-4.7-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 需 31.08~s 就绪且 31.82~s 输出首词。
-Even for a 0.6B model, Checkpoint/Restore In Userspace (CRIU)~\cite{criu} takes 28.54~s and SGLang~\cite{zheng2024sglang} takes 58.67~s.
+% Even for a 0.6B model, Checkpoint/Restore In Userspace (CRIU)~\cite{criu} takes 28.54~s and SGLang~\cite{zheng2024sglang} takes 58.67~s.
 % 即使针对 0.6B 小模型，用户态检查点恢复工具（CRIU）也耗时 28.54~s，SGLang 启动耗时 58.67~s。
 
-This startup wall extends beyond Python initialization.
+\kx{A host serving many models cannot keep all of them resident in VRAM, current systems either terminate idle servers or offload their state.
+Terminating an idle server imposes tens of seconds to minutes of cold-start latency on the next request: on our RTX~5090 testbed, cold-starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm}, whereas cold-starting GLM-4.7-Flash takes 50.71~s in llama.cpp and 31.82~s in Strata~\cite{strata2025}.
+Because llama.cpp and strata is written in native C++, this overhead cannot be attributed to Python initialization alone; startup still passes through the virtual file system, the Linux page cache, and pinned host staging buffers before initializing the GPU allocator and performing graph capture.}
+
+\kx{Offloading avoids a full restart by keeping the server process alive, but it leaves substantial memory pinned to an idle process.
+Sleep modes such as vLLM Sleep Level~1 and Level~2~\cite{kwon2023vllm} reduce restart latency, yet remain confined to a single process.
+Even for Qwen3-0.6B, an offloaded process retains 0.93~GiB of VRAM at both levels and 6.52~GB of host memory at Level~1.
+Although Level~2 discards the weights, the process still holds 4.32~GB of host memory and requires 1.73~s to wake.
+Because this memory stays bound to the idle process, other models cannot reuse it.}
+
+\kx{Both approaches stem from the same root cause: each model server is bound to a dedicated OS process and a heavyweight CUDA driver context.
+This context holds private memory pools, driver modules, and CUDA graphs specialized for fixed shapes, all coupled to process virtual addresses.
+Because CUDA graphs embed these virtual addresses inside captured command buffers, offloading a model, changing its physical placement, or serving a new batch geometry forces either graph recapture or reliance on fragile user-space graph caches.}
+
+\noindent\colorbox{gray!10}{\parbox{\dimexpr\columnwidth-2\fboxsep\relax}{\kx{\textbf{Observation I.} Binding model state to a serving process and its CUDA context makes model switching costly: terminating a server forces a full state rebuild, whereas offloading leaves memory pinned to an idle process. Fast switching therefore requires model state that outlives individual processes and GPU programs that can be relocated to new addresses.}}}
+% 观察一：把模型状态绑定在服务进程及其 CUDA 上下文上使模型切换代价高昂：终止服务进程会迫使系统完全重建状态，而卸载则会把内存钉死在闲置进程中。因此，快速切换需要生命周期独立于单个进程的模型状态，以及可重定位到新地址的 GPU 程序。
+
+% This startup wall extends beyond Python initialization.
 % 这道启动高墙远不止于 Python 初始化开销。
-Native C++ engines such as llama.cpp and Strata still spend tens of seconds because driver contexts, physical weight layouts, and command buffers captured by the driver are coupled to process virtual addresses.
+% Native C++ engines such as llama.cpp and Strata still spend tens of seconds because driver contexts, physical weight layouts, and command buffers captured by the driver are coupled to process virtual addresses.
 % llama.cpp 与 Strata 等原生 C++ 引擎仍需数十秒，因为驱动上下文、物理权重布局以及驱动捕获的命令缓冲区均与进程虚拟地址紧密耦合。
-CUDA graphs embed virtual addresses inside captured command buffers, so parking a model, changing its physical placement, or serving a new batch geometry forces graph recapture or fragile user space graph caches.
+% CUDA graphs embed virtual addresses inside captured command buffers, so parking a model, changing its physical placement, or serving a new batch geometry forces graph recapture or fragile user space graph caches.
 % CUDA 图将虚拟地址直接编码进捕获的命令缓冲区，因此停放模型、变更物理放置或服务新批次几何形状都会迫使系统重录图或依赖脆弱的用户态图缓存。
-Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to CUDA contexts scoped to one process that cannot share scratch arenas or KV slabs globally across models.
+% Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to CUDA contexts scoped to one process that cannot share scratch arenas or KV slabs globally across models.
 % vLLM 休眠模式（Level 1 与 Level 2）虽缩短了单进程内重启时间，但仍局限于单进程 CUDA 上下文，无法跨模型全局共享暂存区或 KV 分片。
 
 \subsection{Split Memory Control and User Space Emulation}
 % 割裂的内存控制与用户态模拟
 
-When multiple models contend for VRAM or when a sparse MoE model exceeds 32~GiB VRAM, conventional stacks fracture memory management across two mutually blind layers.
+When multiple models contend for VRAM or a sparse MoE model exceeds 32~GiB of VRAM, \kx{the host must decide where each KV cache block and expert slab resides, yet conventional stacks split this decision across two mutually blind layers (Figure~\ref{fig:motivation}).At the bottom layer, Linux and the closed-source GPU driver control GPU page tables, replayable page faults, and copy-engine runlists, but observe only anonymous pages, file descriptors, and opaque streams. Delegating migration to this layer via NVIDIA Unified Virtual Memory (UVM) exposes this blindness: because the driver has no knowledge of layer execution order, KV block lifetimes, or MoE router outputs, it moves data reactively on page faults. Migrating 4~GiB via UVM page faults takes 1023.9~ms, which is 11.4$\times$ longer than an explicit pinned copy of the same data at 89.6~ms. Adding a prefetch hint lowers the latency to 94.1~ms, confirming that the gap stems from missing access knowledge rather than from the hardware.}
 % 当多个模型竞争显存或稀疏 MoE 模型超出 32~GiB 显存时，传统软件栈将内存管理割裂为彼此失明的两层。
-Linux and the closed GPU driver control physical RAM and VRAM frames, GPU page tables, 2~MiB mappings, hardware access counters, replayable page faults, and copy engine runlists, yet observe only anonymous pages, file descriptors, and opaque streams.
+% Linux and the closed GPU driver control physical RAM and VRAM frames, GPU page tables, 2~MiB mappings, hardware access counters, replayable page faults, and copy engine runlists, yet observe only anonymous pages, file descriptors, and opaque streams.
 % Linux 与封闭 GPU 驱动掌握物理内存与显存帧、GPU 页表、2~MiB 映射、硬件访问计数器、可重放页故障与拷贝引擎运行列表，却只能看到匿名页、文件描述符与不透明流。
-Enabling NVIDIA Unified Virtual Memory delegates fault migration to a closed driver that knows nothing about layer execution order, KV block lifetimes, or MoE router outputs.
+% Enabling NVIDIA Unified Virtual Memory delegates fault migration to a closed driver that knows nothing about layer execution order, KV block lifetimes, or MoE router outputs.
 % 启用 NVIDIA 统一虚拟内存会把页故障迁移交给对层执行顺序、KV 块生命周期或 MoE 路由输出一无所知的封闭驱动。
 
-Conversely, user space serving engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, replayable faults, or copy engine runlists.
+\kx{At the top layer, user-space serving engines understand every tensor, KV block, prefix-tree node, and routed expert, yet lack direct control over GPU page tables, replayable faults, or copy-engine runlists. Lacking these hardware controls, engines reimplement partial memory managers and schedulers in user space. For instance, Strata reads 760 distinct environment flags alongside manual kernel patching and LRU graph caches, whereas SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.}
+
+\kx{This split becomes even more restrictive across processes, where process isolation reduces global VRAM coordination to coarse inter-process communication or whole-process teardown. Even specialized extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025}, which improve checkpoint loading or cross-process KV sharing, must still wrap opaque driver handles and process-scoped CUDA contexts.}
+
+\noindent\colorbox{gray!10}{\parbox{\dimexpr\columnwidth-2\fboxsep\relax}{\kx{\textbf{Observation II.} Placing model objects requires both model semantics and hardware memory control, yet conventional stacks split them: the driver that moves memory is blind to model semantics, whereas the engines that understand them can only emulate memory management above the driver. Effective placement therefore requires a single manager that combines model semantics with direct control over GPU page tables, page faults, and copy engines.}}}
+
+% Conversely, user space serving engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, replayable faults, or copy engine runlists.
 % 反之，用户态推理引擎了解每个张量、KV 块、前缀树节点与路由专家，却缺乏对 GPU 页表、可重放页故障与拷贝引擎运行列表的直接控制权。
-Engines therefore reimplement partial memory managers and schedulers in user space.
+% Engines therefore reimplement partial memory managers and schedulers in user space.
 % 引擎因此被迫在用户态重新实现残缺的内存管理器与调度器。
-For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used (LRU) graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.
+% For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used (LRU) graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.
 % 例如，Strata 将 MoE 分层逻辑分散在五个源文件与 760 个环境变量开关中，并结合手动算子修补与最近最少使用（LRU）图缓存；SGLang 则维护九种前向模式与固定调度器枚举。
-Across processes, process isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown.
+% Across processes, process isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown.
 % 跨进程场景下，进程隔离把全局显存协调变成了粗粒度的进程间通信或整进程销毁。
-Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} improve checkpoint loading or cross process KV sharing, yet must still wrap opaque driver handles and process scoped CUDA contexts.
+% Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} improve checkpoint loading or cross process KV sharing, yet must still wrap opaque driver handles and process scoped CUDA contexts.
 % ServerlessLLM、kvcached 与 Aegaeon 等扩展改进了检查点加载或跨进程 KV 共享，却仍必须包装不透明的驱动句柄与单进程作用域的 CUDA 上下文。
 
 \subsection{Exokernels, Unikernels, and Kernel Modules}
@@ -89,13 +112,12 @@ Three established OS directions approach parts of this gap without resolving the
 % 三类经典操作系统路线触及了上述差距的局部环节，但均未解决 GPU 服务边界问题。
 Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw hardware to untrusted user libraries, yet target general purpose CPU, disk, and network multiplexing rather than unified GPU MMU and multi GiB tensor lifecycles.
 % Exokernel 与库操作系统架构向不可信用户库暴露裸硬件，但其目标为通用 CPU、磁盘与网络复用，而非统一的 GPU MMU 与数十 GiB 张量生命周期管理。
-Unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} link a POSIX application and kernel into ring 0 to remove system call overhead, yet retain threads, anonymous pages, and closed GPU drivers that remain blind to model objects.
+Unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} link a POSIX application and kernel into ring 0 to remove system call overhead, yet still retain threads, anonymous pages, and closed GPU drivers that remain blind to model objects.
 % Unikernel 将 POSIX 应用与内核链接至 ring 0 以消除系统调用开销，却仍保留线程、匿名页与对模型对象盲视的封闭 GPU 驱动。
-Extending Linux with a kernel module over open GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU while user space engines retain CUDA contexts and CUDA graphs pinned to virtual addresses across an ioctl boundary.
+Extending Linux with a kernel module over open GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU. \kx{Above such a module, user-space engines still cross an \texttt{ioctl} boundary and retain CUDA contexts and CUDA graphs pinned to virtual addresses.}
 % 即使基于开源 GPU 内核模块扩展 Linux，Linux 虚拟内存、页缓存与 CPU 调度器仍与 GPU MMU 割裂，且用户态引擎仍隔着 ioctl 边界保留 CUDA 上下文与绑定虚拟地址的 CUDA 图。
-Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the first class model native abstractions introduced by \sys{}.
+Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the first class, model-native abstractions introduced by \sys{}, which are motivated by these observations (\S\ref{sec:design}).
 % 表~\ref{tab:paradigm} 对比了面向进程的操作系统抽象与 \sys{} 引入的一等模型原生抽象。
-These observations motivate the design of \sys{} (\S\ref{sec:design}).
 % 这些观察直接催生了 \sys{} 的系统设计（\S\ref{sec:design}）。
 
 \begin{table}[t]

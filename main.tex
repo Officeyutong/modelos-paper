@@ -12,6 +12,17 @@
 \hypersetup{hidelinks,pdfauthor={},pdftitle={}}
 \pagestyle{plain}
 
+% Collaboration markup: set \kxchangesfalse for a clean PDF.
+\newif\ifkxchanges
+\kxchangestrue
+\definecolor{KXColor}{HTML}{176B99}
+\DeclareRobustCommand{\kxlabel}{%
+  \ifkxchanges\textcolor{KXColor}{\textbf{\scriptsize[KX]}}\nobreakspace\fi}
+\DeclareRobustCommand{\kx}[1]{%
+  \ifkxchanges{\color{KXColor}\kxlabel#1}\else#1\fi}
+\DeclareRobustCommand{\kxnote}[1]{%
+  \ifkxchanges{\color{KXColor}\textbf{[KX: #1]}}\fi}
+
 \newcommand{\sys}{ModelOS}
 \newcommand{\eg}{e.g.,}
 \newcommand{\ie}{i.e.,}

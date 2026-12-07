@@ -4,7 +4,17 @@
 
 \sys{} replaces process oriented OS and driver stacks with reusable model native OS abstractions while keeping serving policies and model declarations cleanly separable inside ring 0.
 % \sys{} 用可复用的模型原生操作系统抽象替代了面向进程的操作系统与驱动栈，并在 ring 0 内部保持服务策略与模型声明的清晰分离。
-Figure~\ref{fig:arch} illustrates this two layer structure.
+\kx{Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
+(1)~\textbf{Goal 1, fast model switching}, which reduces model cold start, offloading, and activation latencies from tens of seconds to milliseconds by decoupling command streams compiled for the GPU from fixed virtual addresses;
+(2)~\textbf{Goal 2, global model-aware memory management}, which coordinates VRAM, host RAM, and NVMe across all models through direct hardware mechanisms controlled by stateless policies; and
+(3)~\textbf{Goal 3, unified multi-architecture execution}, which serves dense, hybrid-attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.}
+% 源自研究动机（\S\ref{sec:motivation}）的三大设计目标主导了 \sys{} 的架构：
+% （1）\textbf{目标 1，快速模型上下文切换}，通过将编译后的 GPU 命令流与固定虚拟地址解耦，把模型冷启动、停放与激活从数十秒压至毫秒级；
+% （2）\textbf{目标 2，全局模型感知内存与极简策略}，借助无状态策略直接控制硬件机制，跨全部模型统筹显存、主机内存与 NVMe；以及
+% （3）\textbf{目标 3，统一多架构执行}，通过单一内核执行路径服务稠密、混合循环注意力与超显存稀疏 MoE 模型并保持具竞争力的稳态性能。
+
+
+\kx{\sys{} achieves these goals by separating mechanism from policy across two layers, as shown in Figure~\ref{fig:arch}.}
 % 图~\ref{fig:arch} 展示了这一双层结构。
 The lower layer, the \textbf{\sys{} kernel substrate}, provides five first class OS abstractions over bare hardware.
 % 下层为 \textbf{\sys{} 内核基座}，直接在裸机硬件之上提供五种一等操作系统抽象。
@@ -79,16 +89,17 @@ When an inference request arrives over the network, the polling owner core parse
 \label{fig:arch}
 \end{figure*}
 
-Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
+% Three design goals derived from our motivation (\S\ref{sec:motivation}) govern \sys{}:
 % 源自研究动机（\S\ref{sec:motivation}）的三大设计目标主导了 \sys{} 的架构：
-(1)~\textbf{Goal 1, fast model context switches}, which reduces model cold start, parking, and activation from tens of seconds to milliseconds by decoupling command streams compiled for the GPU from fixed virtual addresses;
+% (1)~\textbf{Goal 1, fast model context switches}, which reduces model cold start, parking, and activation from tens of seconds to milliseconds by decoupling command streams compiled for the GPU from fixed virtual addresses;
 % （1）\textbf{目标 1，快速模型上下文切换}，通过将编译后的 GPU 命令流与固定虚拟地址解耦，把模型冷启动、停放与激活从数十秒压至毫秒级；
-(2)~\textbf{Goal 2, global model aware memory and simple policies}, which coordinates VRAM, host RAM, and NVMe across all models through direct hardware mechanisms controlled by stateless policies; and
+% (2)~\textbf{Goal 2, global model aware memory and simple policies}, which coordinates VRAM, host RAM, and NVMe across all models through direct hardware mechanisms controlled by stateless policies; and
 % （2）\textbf{目标 2，全局模型感知内存与极简策略}，借助无状态策略直接控制硬件机制，跨全部模型统筹显存、主机内存与 NVMe；以及
-(3)~\textbf{Goal 3, unified multi architecture execution}, which serves dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.
+% (3)~\textbf{Goal 3, unified multi architecture execution}, which serves dense, hybrid recurrent attention, and oversubscribed sparse MoE models through one kernel execution path with competitive steady state performance.
 % （3）\textbf{目标 3，统一多架构执行}，通过单一内核执行路径服务稠密、混合循环注意力与超显存稀疏 MoE 模型并保持具竞争力的稳态性能。
 
 \subsection{Install Time Verification and First Class Abstractions}
+\label{sec:design:abs}
 % 安装期校验与一等操作系统抽象
 
 General purpose operating systems enforce process and user kernel isolation because arbitrary programs execute untrusted instructions with unpredictable control flow.
@@ -98,27 +109,30 @@ Large models exhibit a structured execution pattern where every inference pass f
 Auditing a model bundle once at installation preserves control flow and memory safety across requests, enabling a dedicated bare metal host to unify model semantics and hardware control inside ring 0.
 % 在安装期对模型包执行一次审计即可在所有请求间保障控制流与内存安全，使专用裸机主机得以在 ring 0 统一模型语义与硬件控制权。
 
-\sys{} organizes all serving state around five reusable first class OS abstractions.
+\sys{} therefore organizes all serving state around five reusable, first class OS abstractions instead of processes.
 % \sys{} 围绕五种可复用的一等操作系统抽象组织全部服务状态。
 A \textbf{Model Image} is an immutable bundle carrying operator kernels verified at install time, compute graph recipes, weight layouts, and tokenizer metadata, so deploying a new model family requires only declarative data.
 % \textbf{Model Image} 是携带安装期校验算子内核、计算图配方、权重布局与分词元数据的不可变包，因此部署新模型家族仅需声明式数据。
 A \textbf{Model Instance} represents a live instantiation of an Image whose active memory placement, resident programs, and worker assignments adapt dynamically to load, supporting fast parking and waking.
 % \textbf{Model Instance} 表示 Image 的活体实例，其活跃内存放置、常驻程序与工作核分配随负载动态调整，支持快速停放与唤醒。
-A \textbf{Request} serves as the unit of admission, token budget scheduling, and KV ownership, unifying prefill, decode, prefix reuse, and speculative decoding under a single progress rule that tracks computed tokens catching up to the speculative frontier.
+% A \textbf{Request} serves as the unit of admission, token budget scheduling, and KV ownership, unifying prefill, decode, prefix reuse, and speculative decoding under a single progress rule that tracks computed tokens catching up to the speculative frontier.
 % \textbf{Request} 是准入、token 预算调度与 KV 所有权的单位，以“已计算 token 追赶投机前沿”的统一进度规则统筹预填充、解码、前缀复用与投机解码。
 A \textbf{Model Object} represents a typed memory unit, such as a tensor, KV block, prefix snapshot, MoE expert slab, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe block extents.
 % \textbf{Model Object} 表示带类型的内存单元（如张量、KV 块、前缀快照、MoE 专家分片或程序缓冲区），在显存、主机内存与 NVMe 块区间中拥有显式物理位置。
-Finally, a \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.
+\kx{\textbf{Step} captures one execution round as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames. Within a Step, a request serves as the unit of admission, token-budget scheduling, and KV ownership, unifying prefill, decode, prefix reuse, and speculative decoding under a single progress rule that tracks computed tokens advancing toward the speculative frontier. Finally, a \textbf{Relocatable Canonical Program} is a GPU launch sequence compiled once per batch geometry whose live tensor, KV, and metadata addresses are patched at submission, so it remains valid when its Model Instance moves in memory (\S\ref{sec:design:reloc}).}
+% Finally, a \textbf{Step} represents one execution round structured as a dependency graph of hardware operations spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames.
 % 最后，\textbf{Step} 表示一轮执行，组织为横跨 GPU 提交、CPU 工作分片、异步 DMA 搬运与网络帧的硬件操作依赖图。
 Together, these five abstractions give the OS full semantic visibility over every byte and compute cycle while serving as a reusable foundation for building serving systems.
 % 这五种抽象共同赋予操作系统对每字节与每计算周期的完整语义可见性，同时构成构建模型服务系统的可复用底座。
 
 \subsection{Relocatable Programs and Model Context Switches}
+\label{sec:design:reloc}
 % 可重定位程序与模型上下文切换
 
-User space engines incur tens to hundreds of seconds on cold start and model switching because they treat activation as process creation paired with CUDA graph capture tied to fixed virtual addresses.
+User space engines spend tens to hundreds of seconds on cold start and model switching because they treat activation as process creation paired with CUDA graph capture tied to fixed virtual addresses.
 % 用户态引擎在冷启动与模型切换上耗时数十至数百秒，因为它们将激活视作进程创建叠加绑定固定虚拟地址的 CUDA 图捕获。
-\sys{} resolves this bottleneck by enforcing one execution path for both inference rounds and model lifecycle transitions.
+\kx{\sys{} eliminates this bottleneck in two ways: it decouples compiled GPU programs from fixed virtual addresses so the same program executes regardless of physical placement, and it runs model lifecycle transitions through the same execution path as inference rounds.}
+% \sys{} resolves this bottleneck by enforcing one execution path for both inference rounds and model lifecycle transitions.
 % \sys{} 通过以同一条执行路径统一推理轮次与模型生命周期切换来消除这一瓶颈。
 Every GPU launch sequence, whether composed from compute graphs or imported from boot captures, compiles into a \textbf{Relocatable Canonical Program} indexed by batch geometry.
 % 每段 GPU 启动序列（无论由计算图合成还是由启动捕获导入）均编译为按批次几何索引的\textbf{可重定位规范程序}。

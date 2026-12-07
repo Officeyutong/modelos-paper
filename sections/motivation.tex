@@ -14,16 +14,16 @@ During prefill, the model processes input prompt tokens in parallel to populate 
 % 在预填充阶段，模型并行处理输入提示词 token 以填充各层 KV 缓存张量并生成首个输出 token，从而决定 TTFT。
 During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT.
 % 在解码阶段，模型每步读取历史 KV 张量并生成一个 token，从而决定 TPOT。
-Multi Token Prediction (MTP) extends decode by drafting candidate future tokens and verifying them in a single forward pass.
+Multi Token Prediction (MTP)~\cite{gloeckle2024mtp} extends decode by drafting candidate future tokens and verifying them in a single forward pass.
 % 多词预测（MTP）通过起草候选未来 token 并在单次前向传播中批量验证来扩展解码过程。
 
 Modern serving fleets run three architectural families with distinct memory behavior.
 % 现代推理集群运行三类具有不同内存特征的模型架构。
 Dense transformers such as Qwen3-0.6B and Qwen3-8B activate every weight matrix on every token.
 % Qwen3-0.6B 与 Qwen3-8B 等稠密 Transformer 在每个 token 上都会激活全部权重矩阵。
-Hybrid recurrent attention models such as Qwen3.5-27B combine Gated DeltaNet linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
+Hybrid recurrent attention models such as Qwen3.5-27B~\cite{qwen2026qwen35} combine Gated DeltaNet~\cite{yang2025gateddeltanet} linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
 % Qwen3.5-27B 等混合循环注意力模型将 Gated DeltaNet 线性循环层与全注意力层结合，同时维护固定大小的循环状态与持续增长的 KV 缓存块。
-Sparse MoE models such as GLM-4.7-Flash route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
+Sparse MoE models such as GLM-4.7-Flash~\cite{zeng2025glm45} route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
 % GLM-4.7-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集，其总权重超出单卡显存，因此将冷专家存放在主机内存或 NVMe 中，再将活跃专家流式迁入显存或在 CPU 核上计算冷专家。
 Across inference and fine tuning, runtime state decomposes into typed memory objects, namely weights and trainable adapters, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, optimizer moments, step lived gradients, and activation scratch buffers.
 % 横跨推理与微调训练，运行时状态可清晰分解为带类型的内存对象，即权重与可训练适配器、KV 缓存块、可复用提示前缀快照、MoE 专家分片、优化器动量、步生命周期梯度与激活暂存缓冲区。
@@ -200,7 +200,7 @@ At larger scales, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{lla
 % 在更大规模上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s（启动剖析显示仅权重加载即占 38.48~s，并捕获 335 张共占用 172~MiB 的 CUDA 图），而冷启动 GLM-4.7-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 耗费 24.4~s 加载权重与 10.0~s 锁页主机暂存，需 31.08~s 就绪且 31.82~s 输出首词。
 Native C++ engines still spend tens of seconds because driver contexts, physical weight layouts, and CUDA graphs embed process virtual addresses inside captured command buffers, so parking a model or changing placement forces graph recapture or fragile user space graph caches.
 % 原生 C++ 引擎仍需数十秒，因为驱动上下文、物理权重布局与 CUDA 图将进程虚拟地址直接编码进捕获的命令缓冲区，导致停放模型或变更物理放置必须重录图或依赖脆弱的用户态图缓存。
-Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to single process CUDA contexts that cannot share scratch arenas or KV slabs globally across models.
+Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to single process CUDA contexts that still pin 0.93~GiB of VRAM and 4.32 to 6.52~GB of host memory even for Qwen3-0.6B and cannot share scratch arenas or KV slabs globally across models.
 % vLLM 休眠模式（Level 1 与 Level 2）虽缩短了单进程内重启时间，但仍局限于单进程 CUDA 上下文，无法跨模型全局共享暂存区或 KV 分片。
 
 \paragraph{Split memory control and user space emulation.}
@@ -217,7 +217,7 @@ Linux and the vendor GPU kernel driver control physical RAM and VRAM frames, GPU
 \label{fig:motivation}
 \end{figure}
 
-Delegating faults to NVIDIA UVM leaves migration blind to layer execution order, KV lifetimes, and MoE router outputs; in our Linux characterization (Figure~\ref{fig:motivation}(a)), UVM fault migration takes 73.0~ms, 241.8~ms, and 1,023.9~ms for 256~MiB, 1~GiB, and 4~GiB transfers, running 10.7$\times$ to 12.8$\times$ slower than explicit pinned DMA (5.7 to 89.6~ms).
+Delegating faults to NVIDIA UVM leaves migration blind to layer execution order, KV lifetimes, and MoE router outputs; in our Linux characterization (Figure~\ref{fig:motivation}(a)), UVM fault migration takes 73.0~ms, 241.8~ms, and 1,023.9~ms for 256~MiB, 1~GiB, and 4~GiB transfers, running 10.7$\times$ to 12.8$\times$ slower than explicit pinned DMA (5.7 to 89.6~ms), while adding a prefetch hint cuts 4~GiB migration to 94.1~ms and confirms that missing semantic knowledge rather than hardware bandwidth causes the gap.
 % 将页故障委托给 NVIDIA 统一虚拟内存（UVM）会使迁移决策对层执行顺序、KV 生命周期与 MoE 路由输出一无所知；在我们的 Linux 实测中（图~\ref{fig:motivation}(a)），UVM 页故障迁移 256~MiB、1~GiB 与 4~GiB 数据分别耗时 73.0~ms、241.8~ms 与 1,023.9~ms，较显式锁页 DMA（5.7 至 89.6~ms）慢 10.7 至 12.8 倍。
 Meanwhile, static per process VRAM allocation wastes scarce GPU memory (Figure~\ref{fig:motivation}(b)): across 32 models (1,331 invocations) in Azure Functions traces, fixed share model allocations sit idle 99.1\% of the time on average (91.4\% to 99.99\%), while across 393 real coding agent sessions (68,266 requests), 85.5\% of prompts exceed 32K tokens (p50 88.8K, p90 204.3K), 86.5\% of sessions exceed single GPU KV headroom, and 95.4\% of KV gigabyte seconds remain idle across inter turn tool gaps (p50 2.4~s, p90 107.0~s).
 % 与此同时，按进程静态分配显存严重浪费宝贵显存（图~\ref{fig:motivation}(b)）：在 Azure Functions 轨迹 32 个模型（1,331 次调用）中，固定显存份额平均有 99.1\% 的时间处于空闲（91.4\% 至 99.99\%），而在 393 组真实编码智能体会话（68,266 笔请求）中，85.5\% 的提示词超过 32K token（中位 88.8K、p90 为 204.3K），86.5\% 的会话超出单卡 KV 余量，且 95.4\% 的 KV GB-秒在多轮工具调用间隙（中位 2.4~s、p90 为 107.0~s）保持空闲。

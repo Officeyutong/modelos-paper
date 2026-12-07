@@ -5,7 +5,7 @@ However, running these workloads atop Linux and vendor GPU stacks adds latency a
 % 然而，在 Linux 与厂商 GPU 软件栈上运行这些负载会增加延迟与中断，占用宝贵显存，将冷启动与切换拉长至数十秒，并阻碍多模型共享。
 These penalties stem from general purpose OS abstractions built for arbitrary programs, which keep GPU hardware in a blind kernel while confining model semantics to user space processes, proprietary GPU runtimes, and address pinned graphs.
 % 这些代价源于为任意程序而建的通用操作系统抽象，它将 GPU 硬件留在盲视内核中，而将模型语义困在用户态进程、闭源 GPU 运行时与绑定地址的静态图内。
-Existing serving frameworks hold model semantics without hardware control above opaque runtimes, whereas specialized operating systems and kernel bypass dataplanes approach bare hardware yet keep general purpose abstractions and leave GPUs behind vendor driver stacks.
+Existing serving frameworks hold model semantics without hardware control above opaque runtimes, while specialized operating systems and kernel bypass dataplanes approach bare hardware yet keep general purpose abstractions and leave GPUs behind vendor driver stacks.
 % 现有服务框架握有模型语义却在不透明运行时之上缺乏硬件控制，而特化操作系统与内核旁路数据平面虽贴近裸硬件，却仍保留通用抽象并将 GPU 留在厂商驱动栈之后。
 We argue that dedicated AI hosts should replace processes, user space, files, and thread schedulers with first class model abstractions, namely model images, instances, typed memory objects, steps, and relocatable GPU programs, uniting workload semantics with direct hardware control to make serving policies both simpler and stronger.
 % 我们主张专用 AI 主机应以模型一等抽象——模型镜像、实例、类型化内存对象、执行步与可重定位 GPU 程序——取代进程、用户态、文件与线程调度器，将负载语义与直接硬件控制统一起来，使服务策略既更简单又更强。

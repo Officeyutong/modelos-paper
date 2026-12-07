@@ -1,0 +1,253 @@
+{
+  "paper_order": [
+    "main.tex",
+    "sections/abstract.tex",
+    "sections/intro.tex",
+    "sections/motivation.tex",
+    "sections/design.tex",
+    "sections/impl.tex",
+    "sections/eval.tex",
+    "sections/related.tex",
+    "sections/conclusion.tex"
+  ],
+  "glossary": {
+    "core_abstractions": [
+      {
+        "canonical": "Model Image",
+        "plural": "Model Images",
+        "zh": "模型镜像",
+        "forbidden_variants": ["model image", "model images"],
+        "notes": "Capitalize consistently as a core ModelOS abstraction."
+      },
+      {
+        "canonical": "Model Instance",
+        "plural": "Model Instances",
+        "zh": "模型实例",
+        "forbidden_variants": ["model instance", "model instances"],
+        "notes": "Capitalize consistently as a core ModelOS abstraction."
+      },
+      {
+        "canonical": "Model Object",
+        "plural": "Model Objects",
+        "zh": "模型对象",
+        "forbidden_variants": ["model object", "model objects"],
+        "notes": "Capitalize consistently as a core ModelOS abstraction."
+      },
+      {
+        "canonical": "Step",
+        "plural": "Steps",
+        "zh": "执行步",
+        "forbidden_variants": [],
+        "notes": "Capitalize for the ModelOS Step abstraction; lowercase only for generic non-ModelOS steps."
+      },
+      {
+        "canonical": "Relocatable Canonical Program",
+        "plural": "Relocatable Canonical Programs",
+        "zh": "可重定位规范程序",
+        "forbidden_variants": [
+          "relocatable canonical program",
+          "relocatable canonical programs",
+          "relocatable GPU program",
+          "relocatable GPU programs"
+        ],
+        "notes": "Keep one canonical name across all sections."
+      },
+      {
+        "canonical": "Step Policy",
+        "plural": "Step Policies",
+        "zh": "Step 策略",
+        "forbidden_variants": ["step policy", "step policies"],
+        "notes": "Capitalize consistently as a ModelOS layer."
+      },
+      {
+        "canonical": "ModelOS",
+        "plural": "ModelOS",
+        "zh": "ModelOS",
+        "forbidden_variants": ["Modelos", "modelOS", "model-os"],
+        "notes": "Use the \\sys{} macro in LaTeX prose."
+      }
+    ],
+    "consistency_groups": [
+      {
+        "concept": "User-space terminology",
+        "canonical": "user space",
+        "variants_to_flag": ["userspace", "user-space"],
+        "exceptions": ["Checkpoint/Restore In Userspace"]
+      },
+      {
+        "concept": "GPU memory terminology",
+        "canonical": "VRAM",
+        "variants_to_flag": ["GPU memory", "device memory", "video memory"],
+        "exceptions": ["video random access memory (VRAM)"]
+      },
+      {
+        "concept": "Replayable page faults",
+        "canonical": "replayable page faults",
+        "variants_to_flag": ["replayable faults", "replayable fault"],
+        "exceptions": []
+      },
+      {
+        "concept": "Machine noun consistency",
+        "canonical": "host",
+        "variants_to_flag": ["box", "machine"],
+        "exceptions": ["Kernel Virtual Machine"],
+        "notes": "Prefer 'host' for single-machine OS target and 'server' for datacenter context."
+      },
+      {
+        "concept": "Multi-turn consistency",
+        "canonical": "multi turn",
+        "variants_to_flag": ["multiturn"],
+        "exceptions": [],
+        "notes": "Match spacing style used by 'multi model'."
+      }
+    ]
+  },
+  "ai_blacklist": {
+    "ban": [
+      "delve", "delves", "delving", "delved",
+      "tapestry", "landscape", "pivotal", "paramount",
+      "foster", "fosters", "fostering", "fostered",
+      "underscore", "underscores", "underscoring", "underscored",
+      "harness", "harnesses", "harnessing", "harnessed",
+      "empower", "empowers", "empowering", "empowered",
+      "holistic", "holistically",
+      "intricate", "nuanced", "multifaceted",
+      "game-changer", "game changer", "groundbreaking", "revolutionary",
+      "unprecedented", "transformative",
+      "myriad", "plethora", "burgeoning", "bespoke",
+      "testament", "spearhead", "catalyst", "synergy",
+      "cornerstone", "linchpin", "bedrock",
+      "pave the way", "paves the way", "shed light", "sheds light",
+      "at its core", "in essence", "bridges the gap", "bridge the gap",
+      "ever-growing", "rapidly evolving",
+      "notably", "importantly", "crucially",
+      "dramatically", "drastically", "remarkably",
+      "effortlessly", "elegantly",
+      "realm", "ecosystem", "blueprint", "stark", "starkly"
+    ],
+    "warn": [
+      {"term": "whereas", "max_count": 6, "reason": "LLM overuse of 'whereas' for contrast; vary with 'while', 'but', or separate sentences."},
+      {"term": "crucial", "max_count": 0, "reason": "AI-favored emphasis adjective; state concrete impact.", "exceptions": ["Crucial T710"]},
+      {"term": "cleanly", "max_count": 1, "reason": "Vague LLM praise adverb."},
+      {"term": "paradigm", "max_count": 1, "reason": "Buzzword; prefer 'model', 'design', or 'architecture'."},
+      {"term": "collapses", "max_count": 0, "reason": "Over-dramatic AI phrasing ('collapses into'); use 'reduces to' or 'becomes'."},
+      {"term": "affirmatively", "max_count": 0, "reason": "Stiff LLM transition adverb (e.g., 'answer RQ1 affirmatively')."}
+    ]
+  },
+  "hyphen_policy": {
+    "ban_em_dash": true,
+    "en_dash_numeric_range_only": true,
+    "max_unique_standard_compounds": 8,
+    "whitelist_proper_nouns": [
+      "Qwen3-0.6B",
+      "Qwen3-8B",
+      "Qwen3.5-27B",
+      "GLM-4.7-Flash",
+      "x86-64",
+      "Sarathi-Serve",
+      "usenix-2020-09"
+    ],
+    "whitelist_standard_compounds": [
+      "first-class",
+      "end-to-end",
+      "real-time",
+      "zero-copy",
+      "open-source",
+      "read-only",
+      "fine-grained",
+      "coarse-grained"
+    ],
+    "notes": "Strict hyphen whitelist: only proper nouns/model IDs and a small standard set are allowed. Any coined hyphenated term (e.g., 'update-lived') fails."
+  },
+  "unconventional_terms": {
+    "jargon_watchlist": [
+      "stock",
+      "vanilla",
+      "off-the-shelf",
+      "off the shelf",
+      "out-of-the-box",
+      "out of the box",
+      "bolted-on",
+      "bolted on",
+      "tacked-on",
+      "shoehorned",
+      "shoehorn",
+      "duct-tape",
+      "plumbing",
+      "glue",
+      "magic",
+      "hack",
+      "hacky",
+      "baked-in",
+      "hardwired",
+      "turnkey",
+      "drop-in",
+      "stop-the-world",
+      "black box",
+      "black-box",
+      "ctx",
+      "tok",
+      "pts"
+    ],
+    "domain_jargon_inventory": [
+      "substrate",
+      "park", "parking", "parked",
+      "wake", "waking", "wakes",
+      "turn", "turns",
+      "fleet", "fleets",
+      "hostile",
+      "passive data",
+      "operator bundle",
+      "recipe", "recipes",
+      "doorbell", "doorbells",
+      "runlist", "runlists",
+      "headroom",
+      "arena", "arenas",
+      "slab", "slabs",
+      "tiering",
+      "churn",
+      "thrashing",
+      "oversubscribed",
+      "bursty",
+      "skewed",
+      "pluggable",
+      "stateless",
+      "declarative",
+      "canonical",
+      "relocatable",
+      "pinned",
+      "libcuda",
+      "ioctl",
+      "ioctls",
+      "gpfifo",
+      "vfio",
+      "iommu",
+      "nvfp4",
+      "umwait",
+      "mwait",
+      "radix",
+      "prefill",
+      "decode",
+      "goodput",
+      "ballooning"
+    ]
+  },
+  "acronyms": {
+    "well_known_no_def_needed": [
+      "AI", "CPU", "GPU", "OS", "RAM", "PCI", "PCIe", "NVMe",
+      "TCP", "HTTP", "POSIX", "CUDA", "SSD", "TB", "GB", "MB", "KB",
+      "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "GLM", "IX",
+      "RQ", "RQ1", "RQ2", "RQ3", "RQ4", "T710", "I/O", "IO"
+    ]
+  },
+  "osdi27_format": {
+    "max_body_pages": 12,
+    "letter_width_pt": 612,
+    "letter_height_pt": 792,
+    "required_documentclass_options": ["letterpaper", "twocolumn", "10pt"],
+    "required_style": "usenix-2020-09",
+    "require_page_numbers": true,
+    "disallow_appendix": true,
+    "min_figure_font_pt": 7.0
+  }
+}

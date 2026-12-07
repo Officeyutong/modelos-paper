@@ -13,7 +13,10 @@ main.pdf: main.tex sections/*.tex refs.bib $(FIGS)
 	pdflatex -interaction=nonstopmode main.tex
 	pdflatex -interaction=nonstopmode main.tex
 
+check:
+	python scripts/check_style.py
+
 clean:
 	rm -f main.aux main.bbl main.blg main.log main.out main.toc main.pdf
 
-.PHONY: all figures clean
+.PHONY: all figures check clean

@@ -1,16 +1,14 @@
 \begin{abstract}
-Modern AI datacenters dedicate entire GPU servers to large model inference and training, demanding low latency execution alongside rapid loading, parking, and multiplexing of multi gigabyte models.
-% 现代 AI 数据中心将整台 GPU 服务器专用于大模型推理与训练，要求系统同时兼顾低延迟执行以及数十 GB 级模型的快速加载、停放与复用。
-However, running these workloads atop Linux and vendor GPU stacks adds latency and interrupts, consumes scarce GPU memory, stretches cold starts and switches to tens of seconds, and stalls multi model sharing.
-% 然而，在 Linux 与厂商 GPU 软件栈上运行这些负载会增加延迟与中断，占用宝贵显存，将冷启动与切换拉长至数十秒，并阻碍多模型共享。
-These penalties stem from general purpose OS abstractions built for arbitrary programs, which keep GPU hardware in a blind kernel while confining model semantics to user space processes, proprietary GPU runtimes, and address pinned graphs.
-% 这些代价源于为任意程序而建的通用操作系统抽象，它将 GPU 硬件留在盲视内核中，而将模型语义困在用户态进程、闭源 GPU 运行时与绑定地址的静态图内。
-Existing serving frameworks hold model semantics without hardware control above opaque runtimes, while specialized operating systems and kernel bypass dataplanes approach bare hardware yet keep general purpose abstractions and leave GPUs behind vendor driver stacks.
-% 现有服务框架握有模型语义却在不透明运行时之上缺乏硬件控制，而特化操作系统与内核旁路数据平面虽贴近裸硬件，却仍保留通用抽象并将 GPU 留在厂商驱动栈之后。
-We argue that dedicated AI hosts should replace processes, user space, files, and thread schedulers with first class model abstractions, namely model images, instances, typed memory objects, steps, and relocatable GPU programs, uniting workload semantics with direct hardware control to make serving policies both simpler and stronger.
-% 我们主张专用 AI 主机应以模型一等抽象——模型镜像、实例、类型化内存对象、执行步与可重定位 GPU 程序——取代进程、用户态、文件与线程调度器，将负载语义与直接硬件控制统一起来，使服务策略既更简单又更强。
-We present \sys{}, a standalone Rust OS whose reusable kernel substrate turns relocatable programs into millisecond model context switches and exposes direct GPU and I/O control to pluggable stateless policies.
-% 我们提出独立 Rust 操作系统 \sys{}，其可复用内核基座将可重定位程序转化为毫秒级模型上下文切换，并将直接 GPU 与 I/O 控制暴露给可插拔无状态策略。
+Modern AI datacenters dedicate entire GPU servers to large model serving and training, demanding low latency execution alongside rapid loading, parking, and multiplexing of multi gigabyte models.
+% 现代 AI 数据中心将整台 GPU 服务器专用于大模型推理与训练，要求同时兼顾低延迟执行与数十 GB 级模型的快速加载、停放与复用。
+However, running atop Linux and vendor GPU stacks adds latency and interrupts, consumes scarce GPU memory, stretches cold starts and switches to tens of seconds, and stalls multi model sharing.
+% 然而，在 Linux 与厂商 GPU 软件栈上运行会增加延迟与中断、消耗宝贵显存、将冷启动与切换拉长至数十秒并阻碍多模型共享。
+These penalties arise because general purpose OS abstractions split model semantics in user space frameworks from hardware control in blind kernels and proprietary GPU runtimes, a boundary neither serving engines nor specialized CPU OSes cross.
+% 这些代价源于通用操作系统抽象将用户态框架中的模型语义与盲视内核及闭源 GPU 运行时中的硬件控制割裂，而现有服务引擎与特化 CPU 操作系统均未跨越这一边界。
+We present \sys{}, a standalone Rust OS that replaces processes and static graphs with first class model abstractions: model images, instances, typed memory objects, steps, and relocatable canonical programs.
+% 我们提出独立 Rust 操作系统 \sys{}，以模型镜像、实例、类型化内存对象、执行步与可重定位规范程序等一等模型抽象取代进程与静态图。
+Uniting workload semantics with direct GPU and I/O ownership inside a reusable ring 0 substrate turns relocatable programs into millisecond model context switches and simplifies scheduling and tiering into pluggable stateless policies.
+% 在可复用 ring 0 基座内统一负载语义与直接 GPU 及 I/O 控制权，可将可重定位程序转化为毫秒级模型上下文切换，并将调度与分层简化为可插拔无状态策略。
 Evaluated against Linux serving stacks and the identical model image on Linux, \sys{} cuts first token latency by 13.1\% with zero interrupts, speeds up short requests by 2.4$\times$ and sparse models by 14.83$\times$, gains 36.2$\times$ from GPU page faults, expands context length by 3.05$\times$, lowers eight model latency by 4.46$\times$, and accelerates cold starts and activations by up to 71.7$\times$ and 299$\times$.
-% 对比 Linux 服务栈与 Linux 上完全相同的模型镜像，\sys{} 将首字延迟降低 13.1\% 且实现零中断，将短请求加速 2.4 倍、稀疏模型加速 14.83 倍，从 GPU 页故障获得 36.2 倍加速，将上下文长度扩展 3.05 倍，将八模型延迟压低 4.46 倍，并将冷启动与激活最高加速 71.7 倍与 299 倍。
+% 对比 Linux 服务栈与 Linux 上相同的模型镜像，\sys{} 零中断将首字延迟降低 13.1\%，将短请求加速 2.4 倍、稀疏模型加速 14.83 倍，从 GPU 页故障获得 36.2 倍加速，上下文长度扩展 3.05 倍，八模型延迟压低 4.46 倍，冷启动与激活最高加速 71.7 倍与 299 倍。
 \end{abstract}

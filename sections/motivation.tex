@@ -228,19 +228,41 @@ For instance, Strata distributes MoE tiering across five source files governed b
 Across processes, isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown, leaving extensions such as ServerlessLLM, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} bound by opaque driver handles and process scoped CUDA contexts.
 % 跨进程场景下，隔离把全局显存协调变成了粗粒度的进程间通信或整进程销毁，使 ServerlessLLM、kvcached 与 Aegaeon 等扩展仍受制于不透明驱动句柄与进程级 CUDA 上下文。
 
+\begin{table*}[t]
+\centering
+\caption{Qualitative comparison between \sys{} and representative OS, GPU system, and LLM serving families ($\checkmark$: full support; $\circ$: partial or scoped support; $\times$: unsupported).}
+% \sys{} 与代表性操作系统、GPU 系统及 LLM 服务体系的定性对比（$\checkmark$：完整支持；$\circ$：局部或受限支持；$\times$：不支持）。
+\label{tab:related_compare}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{6.55cm} c c c c c c @{}}
+\toprule
+\textbf{System Family \& Representative Works} & \textbf{\shortstack{Bypasses\\Linux/libcuda}} & \textbf{\shortstack{Direct GPU\\MMU \& DMA}} & \textbf{\shortstack{Relocatable\\Switch}} & \textbf{\shortstack{Global VRAM/\\RAM/NVMe}} & \textbf{\shortstack{Unmodified\\Kernels}} & \textbf{\shortstack{Pluggable\\Policies}} \\
+\midrule
+Specialized OSes \& dataplanes~\cite{engler1995exokernel,kuenzer2021unikraft,boos2020theseus,zhang2021demikernel,fried2024junction} & $\circ$ & $\times$ & $\times$ & $\times$ & $\times$ & $\checkmark$ \\
+GPU OS \& driver extensions~\cite{rossbach2011ptask,fingler2023lake,coppock2025lithos,shen2025xsched,zheng2025gpuext} & $\times$ & $\circ$ & $\times$ & $\circ$ & $\checkmark$ & $\circ$ \\
+GPU memory \& checkpoints~\cite{guo2024gmlake,prabhu2025vattention,zhang2026moonbright,wei2025phoenixos,park2022gpureplay} & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ & $\times$ \\
+LLM serving \& elastic engines~\cite{kwon2023vllm,zheng2024sglang,fu2024serverlessllm,zhang2025blitzscale,aegaeon2025,strata2025} & $\times$ & $\times$ & $\circ$ & $\circ$ & $\checkmark$ & $\circ$ \\
+Programmable \& persistent LLM~\cite{gim2025symphony,gim2025pie,cheng2026mpk} & $\times$ & $\times$ & $\times$ & $\times$ & $\circ$ & $\checkmark$ \\
+\midrule
+\textbf{\sys{} (this work)} & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \subsection{Limitations of Prior OS Specialization}
 % 现有操作系统特化路线的局限
 
-Three established OS directions approach parts of this gap without resolving the GPU serving boundary.
-% 三类经典操作系统路线触及了上述差距的局部环节，但均未解决 GPU 服务边界问题。
-Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw hardware to untrusted user libraries, yet target general purpose CPU, disk, and network multiplexing rather than unified GPU MMU and multi GiB tensor lifecycles.
-% Exokernel 与库操作系统架构向不可信用户库暴露裸硬件，但其目标为通用 CPU、磁盘与网络复用，而非统一的 GPU MMU 与数十 GiB 张量生命周期管理。
-Unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl} link a POSIX application and kernel into ring 0 to remove system call overhead, yet retain threads, anonymous pages, and proprietary libcuda stacks that remain blind to Model Objects.
-% Unikernel 将 POSIX 应用与内核链接至 ring 0 以消除系统调用开销，却仍保留线程、匿名页与对模型对象盲视的闭源 libcuda 栈。
-Extending Linux with a kernel module over NVIDIA's open source GPU kernel modules still leaves Linux virtual memory, the page cache, and the CPU scheduler split from the GPU MMU, while user space engines retain proprietary libcuda contexts and CUDA graphs pinned to virtual addresses across an ioctl boundary.
-% 即使基于 NVIDIA 开源 GPU 内核模块扩展 Linux，Linux 虚拟内存、页缓存与 CPU 调度器仍与 GPU MMU 割裂，而用户态引擎仍隔着 ioctl 边界保留闭源 libcuda 上下文与绑定虚拟地址的 CUDA 图。
-Table~\ref{tab:paradigm} contrasts process oriented OS abstractions against the model native abstractions and mechanisms introduced by \sys{} (\S\ref{sec:design}).
-% 表~\ref{tab:paradigm} 对比了面向进程的操作系统抽象与 \sys{} 引入的模型原生抽象及机制（\S\ref{sec:design}）。
+Three established OS directions approach parts of this gap without resolving the GPU serving boundary (Table~\ref{tab:related_compare}).
+% 三类经典操作系统路线触及了上述差距的局部环节，但均未解决 GPU 服务边界问题（表~\ref{tab:related_compare}）。
+Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw hardware to untrusted libraries, yet target CPU, disk, and network multiplexing rather than GPU MMU and multi GiB tensor lifecycles.
+% Exokernel 与库操作系统架构向不可信库暴露裸硬件，但面向 CPU、磁盘与网络复用，而非 GPU MMU 与数十 GiB 张量生命周期。
+Unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl} link a POSIX application and kernel into ring 0, yet retain threads, anonymous pages, and libcuda stacks blind to Model Objects.
+% Unikernel 将 POSIX 应用与内核链接至 ring 0，却仍保留线程、匿名页与对模型对象盲视的 libcuda 栈。
+Extending Linux with GPU OS layers, driver hooks, or memory managers such as \texttt{gpu\_ext}~\cite{zheng2025gpuext}, LithOS~\cite{coppock2025lithos}, XSched~\cite{shen2025xsched}, vAttention~\cite{prabhu2025vattention}, MoonBright~\cite{zhang2026moonbright}, and PhoenixOS~\cite{wei2025phoenixos} improves GPU scheduling, virtual memory, or checkpointing, yet leaves Linux memory and scheduling split from the GPU MMU while user space engines keep libcuda contexts and address pinned graphs behind ioctls.
+% 通过 \texttt{gpu\_ext}、LithOS、XSched、vAttention、MoonBright 与 PhoenixOS 等 GPU 操作系统层、驱动钩子或内存管理器扩展 Linux，虽能改进 GPU 调度、虚拟内存或检查点，但 Linux 内存与调度仍与 GPU MMU 割裂，用户态引擎仍隔着 ioctl 保留 libcuda 上下文与绑定地址的图。
+Table~\ref{tab:paradigm} contrasts these Linux primitives against \sys{} (\S\ref{sec:design}).
+% 表~\ref{tab:paradigm} 对比了这些 Linux 原语与 \sys{}（\S\ref{sec:design}）。
 
 \begin{table}[t]
 \centering

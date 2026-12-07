@@ -228,7 +228,7 @@
     "well_known_no_def_needed": [
       "AI", "CPU", "GPU", "OS", "RAM", "PCI", "PCIe", "NVMe",
       "TCP", "HTTP", "POSIX", "CUDA", "SSD", "TB", "GB", "MB", "KB",
-      "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "GLM", "IX",
+      "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "GLM", "IX", "LAKE",
       "RQ", "RQ1", "RQ2", "RQ3", "RQ4", "T710", "I/O", "IO", "E820", "FIFO"
     ]
   },

@@ -47,10 +47,10 @@ With semantics and hardware control united in one reusable kernel substrate, dec
 
 We present \sys{}, a standalone Rust operating system built around this reusable kernel substrate and two core mechanisms.
 % 我们提出围绕这一可复用内核基座与两大核心机制构建的独立 Rust 操作系统 \sys{}。
-First, \sys{} replaces processes and address pinned CUDA graphs with Model Images, Model Instances, and \textbf{Relocatable Canonical Programs} decoupled from fixed virtual addresses, so parking reclaims VRAM via GPU page table teardown while retaining compiled templates and waking executes as a millisecond native \textbf{model context switch}.
-% 首先，\sys{} 以 Model Image、Model Instance 与解耦固定虚拟地址的\textbf{可重定位规范程序}替代进程与绑定地址的 CUDA 图，使停放只需拆除 GPU 页表即可回收显存并保留模板，而唤醒作为毫秒级原生\textbf{模型上下文切换}执行。
-Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneath a reusable kernel substrate that directly drives GPU 2~MiB page tables, replayable page faults, access counters, independent copy engines, and polled network and NVMe queues under stateless \textbf{Step Policies} compiled to just 907 lines of Rust.
-% 其次，\sys{} 将显存、主机内存与存储统一为类型化 Model Object，置其于直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎及轮询网卡与 NVMe 队列的可复用内核基座之上，并由仅 907 行 Rust 编写的无状态 \textbf{Step 策略}统筹调度。
+First, \sys{} replaces processes and address pinned CUDA graphs with Model Images, Model Instances, and Relocatable Canonical Programs decoupled from fixed virtual addresses, so parking reclaims VRAM via GPU page table teardown while retaining compiled templates and waking executes as a millisecond native model context switch.
+% 首先，\sys{} 以 Model Image、Model Instance 与解耦固定虚拟地址的可重定位规范程序替代进程与绑定地址的 CUDA 图，使停放只需拆除 GPU 页表即可回收显存并保留模板，而唤醒作为毫秒级原生模型上下文切换执行。
+Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneath a reusable kernel substrate that directly drives GPU 2~MiB page tables, replayable page faults, access counters, independent copy engines, and polled network and NVMe queues under stateless Step Policies compiled to just 907 lines of Rust.
+% 其次，\sys{} 将显存、主机内存与存储统一为类型化 Model Object，置其于直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎及轮询网卡与 NVMe 队列的可复用内核基座之上，并由仅 907 行 Rust 编写的无状态 Step 策略统筹调度。
 
 
 We evaluate \sys{} across dense, hybrid recurrent attention, and oversubscribed sparse MoE models against Linux serving engines and the identical Model Image running on Linux (\S\ref{sec:eval}).

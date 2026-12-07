@@ -11,12 +11,12 @@ A dedicated AI host must therefore execute low latency inference steps while con
 
 However, running these workloads atop Linux and vendor GPU stacks incurs steep penalties across steady state latency, usable GPU memory, lifecycle transitions, and multi model sharing.
 % 然而，在 Linux 与厂商 GPU 软件栈上运行这些负载会在稳态延迟、可用显存、生命周期切换与多模型共享四个维度付出高昂代价。
-In our motivation experiments (\S\ref{sec:motivation}), OS and driver crossings stretch a 64 token Qwen3-0.6B request to 5.48~ms in SGLang~\cite{zheng2024sglang} and trigger 43,215 runtime interrupts on long Qwen3.5-27B turns, while per process CUDA contexts, user space allocators, and page cache copies consume over 2.5~GiB of scarce VRAM and cap Qwen3.5-27B context length at 15,760 tokens in SGLang.
-% 在我们的动机实验（\S\ref{sec:motivation}）中，操作系统与驱动穿越将 SGLang 中 64 token 的 Qwen3-0.6B 请求拉长至 5.48~ms，并在长上下文 Qwen3.5-27B 对话中触发 43,215 次运行时中断，而每进程 CUDA 上下文、用户态分配器与页缓存副本吞噬超过 2.5~GiB 的宝贵显存，将 SGLang 中 Qwen3.5-27B 的上下文上限卡在 15,760 token。
-Model startup and switching are even more disruptive, with cold starts taking 28.54~s via Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, 58.67~s in SGLang, and 72.87~s in ServerlessLLM~\cite{fu2024serverlessllm} for Qwen3-0.6B, 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM~\cite{kwon2023vllm} for Qwen3.5-27B, warm vLLM Sleep Level 2 wake taking 24.96~s, and fresh Strata~\cite{strata2025} startup taking 31.08~s for GLM-4.7-Flash.
-% 模型启动与切换代价更加剧烈：Qwen3-0.6B 冷启动在用户态检查点恢复（CRIU）中耗时 28.54~s、在 SGLang 中耗时 58.67~s、在 ServerlessLLM 中耗时 72.87~s，Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s，热态 vLLM Sleep Level 2 唤醒需 24.96~s，而为 GLM-4.7-Flash 全新拉起 Strata 需 31.08~s 就绪。
-These delays trap multi model clusters between locking idle GPU memory to avoid restarts and suffering frequent service level objective (SLO) violations whenever traffic shifts.
-% 这些延迟使多模型集群陷于锁死空闲显存以规避重启、或在流量切换时频繁违背服务等级目标（SLO）的两难境地。
+In our motivation experiments (\S\ref{sec:motivation}), OS and driver crossings add milliseconds to short requests and trigger tens of thousands of runtime interrupts on long agent turns, while per process CUDA contexts, user space allocators, and page cache copies consume over 2.5~GiB of scarce VRAM and sharply cap maximum context length.
+% 在我们的动机实验（\S\ref{sec:motivation}）中，操作系统与驱动穿越为短请求增加数毫秒开销并在长智能体对话中触发数万次运行时中断，而每进程 CUDA 上下文、用户态分配器与页缓存副本吞噬超过 2.5~GiB 的宝贵显存并大幅限制最大上下文长度。
+Model startup and switching are even more disruptive, stretching cold starts and warm wakes across Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, SGLang~\cite{zheng2024sglang}, ServerlessLLM~\cite{fu2024serverlessllm}, llama.cpp~\cite{llamacpp}, vLLM~\cite{kwon2023vllm}, and Strata~\cite{strata2025} to tens of seconds or over ten minutes.
+% 模型启动与切换代价更加剧烈，使 CRIU、SGLang、ServerlessLLM、llama.cpp、vLLM 与 Strata 的冷启动与热唤醒耗时拉长至数十秒乃至十余分钟。
+These delays trap multi model clusters between locking largely idle GPU memory to avoid restarts and suffering frequent service level objective (SLO) violations whenever traffic shifts.
+% 这些延迟使多模型集群陷于锁死大量空闲显存以规避重启、或在流量切换时频繁违背服务等级目标（SLO）的两难境地。
 
 These penalties stem from a structural mismatch because dedicated AI servers still run atop general purpose OS abstractions, including processes, anonymous virtual memory pages, files, sockets, and proprietary libcuda runtimes over ioctl driver interfaces built to isolate arbitrary programs.
 % 这些代价源于结构性错配，专用 AI 服务器至今仍运行在进程、匿名虚拟内存页、文件、套接字以及架设在 ioctl 驱动接口之上的闭源 libcuda 运行时等本为隔离任意程序而建的通用操作系统抽象之上。
@@ -53,20 +53,20 @@ Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneat
 % 其次，\sys{} 将显存、主机内存与存储统一为类型化 Model Object，置其于直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎及轮询网卡与 NVMe 队列的可复用内核基座之上，并由仅 907 行 Rust 编写的无状态 \textbf{Step 策略}统筹调度。
 
 
-We evaluate \sys{} across four model scales spanning dense Qwen3-0.6B and Qwen3-8B, hybrid Qwen3.5-27B, and oversubscribed sparse MoE GLM-4.7-Flash against Linux serving engines and the identical 27B Model Image running on Linux.
-% 我们横跨四个模型规模（稠密 Qwen3-0.6B 与 Qwen3-8B、混合 Qwen3.5-27B 及超显存稀疏 MoE GLM-4.7-Flash），将 \sys{} 与 Linux 服务引擎及运行在 Linux 上的相同 27B Model Image 进行对照评估。
-\sys{} outperforms Linux on the identical 27B Model Image by 13.1\% TTFT and 8.2\% TPOT while cutting runtime interrupts from 43,215 to 0, accelerates short requests and 128 request batches by 2.4$\times$, lowers sparse MoE first token latency by 14.83$\times$ and decode latency by 8.9$\times$, gains 2.56$\times$ to 36.2$\times$ directly from kernel managed 2~MiB GPU pages and replayable page faults, and reclaims 31.44~GiB of usable VRAM versus 28.85~GiB in vLLM to serve 3.05$\times$ longer 48,064 token contexts.
-% \sys{} 在完全相同的 27B Model Image 上较 Linux 将 TTFT 提升 13.1\%、TPOT 提升 8.2\% 并将运行时中断从 43,215 次降至 0 次，将短请求与 128 并发批吞吐加速 2.4 倍，将稀疏 MoE 首字延迟压低 14.83 倍、解码提速 8.9 倍，直接从内核托管的 2~MiB GPU 大页与可重放页故障获得 2.56 至 36.2 倍加速，并回收 31.44~GiB 可用显存（对比 vLLM 的 28.85~GiB）以支撑长 3.05 倍的 48,064 token 上下文。
-Across multi model and lifecycle transitions, \sys{} lowers eight model median TTFT by 4.46$\times$, cold starts 4.1$\times$ faster than CRIU, 8.4$\times$ faster than SGLang, and up to 71.7$\times$ faster than vLLM, and wakes parked models in 45.5 to 735~ms, up to 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than fresh Strata startup.
-% 在多模型服务与生命周期切换上，\sys{} 将八模型中位 TTFT 压低 4.46 倍，冷启动较 CRIU 快 4.1 倍、较 SGLang 快 8.4 倍、较 vLLM 最高快 71.7 倍，并在 45.5 至 735~ms 内唤醒停放模型，较 vLLM Sleep Level 2 最高快 34.0 倍、较 Strata 全新启动快 299 倍。
+We evaluate \sys{} across dense, hybrid recurrent attention, and oversubscribed sparse MoE models against Linux serving engines and the identical Model Image running on Linux (\S\ref{sec:eval}).
+% 我们在稠密、混合循环注意力与超显存稀疏 MoE 三类模型上，将 \sys{} 与 Linux 服务引擎及运行在 Linux 上的相同 Model Image 进行对照评估（\S\ref{sec:eval}）。
+On the identical 27B Model Image, \sys{} lowers TTFT by 13.1\% and TPOT by 8.2\% with zero runtime interrupts, while reclaiming over 2.5~GiB of VRAM to serve 3.05$\times$ longer contexts.
+% 在完全相同的 27B Model Image 上，\sys{} 零中断将 TTFT 降低 13.1\%、TPOT 降低 8.2\%，并回收超过 2.5~GiB 显存以支撑长 3.05 倍的上下文。
+Across serving workloads, \sys{} accelerates short requests and dense batches by 2.4$\times$, lowers sparse MoE latency by up to 14.83$\times$, gains up to 36.2$\times$ directly from kernel managed GPU memory hardware, cuts eight model median TTFT by 4.46$\times$, speeds up cold starts by up to 71.7$\times$, and wakes parked models in tens to hundreds of milliseconds, up to 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than fresh Strata startup.
+% 横跨各类服务负载，\sys{} 将短请求与稠密批吞吐加速 2.4 倍、稀疏 MoE 延迟压低最高 14.83 倍、直接从内核托管 GPU 内存硬件获得最高 36.2 倍加速、八模型中位 TTFT 降低 4.46 倍、冷启动加速最高 71.7 倍，并在数十至数百毫秒内唤醒停放模型，较 vLLM Sleep Level 2 最高快 34.0 倍、较 Strata 全新启动快 299 倍。
 
 This paper makes three contributions:
 % 本文做出以下三项贡献：
 \begin{itemize}
   \item \textbf{A model native OS architecture (\S\ref{sec:design}).} We replace process oriented OS abstractions with Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs beneath stateless Step Policies, uniting model semantics with direct hardware control inside a single trust domain.
   % \textbf{模型原生操作系统架构（\S\ref{sec:design}）。} 我们以 Model Image、Model Instance、Model Object、Step 与可重定位规范程序替代面向进程的操作系统抽象，置其于无状态 Step 策略之下，在单一信任域内统一模型语义与直接硬件控制。
-  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} in 67,328 lines of Rust and 4.27~MiB of kernel text uniting direct GPU hardware control and polled I/O across dense, hybrid, and sparse MoE model families, with all pluggable Step Policies taking only 907 lines.
-  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们以 67,328 行 Rust 与 4.27~MiB 内核代码段构建了 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一直接 GPU 硬件控制与轮询 I/O，全部可插拔 Step 策略仅需 907 行代码。
+  \item \textbf{A standalone Rust kernel implementation (\S\ref{sec:impl}).} We build \sys{} as a compact standalone Rust kernel uniting direct GPU hardware control and polled I/O across dense, hybrid, and sparse MoE model families beneath concise pluggable Step Policies.
+  % \textbf{独立 Rust 内核实现（\S\ref{sec:impl}）。} 我们构建了紧凑的独立 Rust 内核 \sys{}，在稠密、混合与稀疏 MoE 三类模型家族上统一直接 GPU 硬件控制与轮询 I/O，并将全部可插拔策略收敛为简洁的 Step 策略层。
   \item \textbf{An evaluation (\S\ref{sec:eval}).} We isolate the value of each removed abstraction through model context switches, global multi model serving, controlled GPU hardware ablations, and an apples to apples same Image Linux comparison.
   % \textbf{真机实证评估（\S\ref{sec:eval}）。} 我们通过模型上下文切换、全局多模型服务、受控 GPU 硬件消融与同镜像 Linux 对照，逐项量化移除每一层通用抽象带来的收益。
 \end{itemize}

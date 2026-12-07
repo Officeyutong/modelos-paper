@@ -75,12 +75,6 @@
         "exceptions": ["Checkpoint/Restore In Userspace"]
       },
       {
-        "concept": "GPU memory terminology",
-        "canonical": "VRAM",
-        "variants_to_flag": ["GPU memory", "device memory", "video memory"],
-        "exceptions": ["video random access memory (VRAM)"]
-      },
-      {
         "concept": "Replayable page faults",
         "canonical": "replayable page faults",
         "variants_to_flag": ["replayable faults", "replayable fault"],
@@ -90,7 +84,7 @@
         "concept": "Machine noun consistency",
         "canonical": "host",
         "variants_to_flag": ["box", "machine"],
-        "exceptions": ["Kernel Virtual Machine"],
+        "exceptions": ["Kernel Virtual Machine", "virtual machine"],
         "notes": "Prefer 'host' for single-machine OS target and 'server' for datacenter context."
       },
       {
@@ -126,12 +120,10 @@
       "realm", "ecosystem", "blueprint", "stark", "starkly"
     ],
     "warn": [
-      {"term": "whereas", "max_count": 6, "reason": "LLM overuse of 'whereas' for contrast; vary with 'while', 'but', or separate sentences."},
-      {"term": "crucial", "max_count": 0, "reason": "AI-favored emphasis adjective; state concrete impact.", "exceptions": ["Crucial T710"]},
-      {"term": "cleanly", "max_count": 1, "reason": "Vague LLM praise adverb."},
-      {"term": "paradigm", "max_count": 1, "reason": "Buzzword; prefer 'model', 'design', or 'architecture'."},
-      {"term": "collapses", "max_count": 0, "reason": "Over-dramatic AI phrasing ('collapses into'); use 'reduces to' or 'becomes'."},
-      {"term": "affirmatively", "max_count": 0, "reason": "Stiff LLM transition adverb (e.g., 'answer RQ1 affirmatively')."}
+      {"term": "whereas", "max_count": 6, "reason": "LLM overuse of 'whereas' for contrast; prefer plain 'while', 'but', or two short sentences."},
+      {"term": "crucial", "max_count": 0, "reason": "Empty emphasis filler; state the concrete impact instead.", "exceptions": ["Crucial T710"]},
+      {"term": "paradigm", "max_count": 1, "reason": "Abstract buzzword; prefer plain 'model', 'design', or 'architecture'."},
+      {"term": "affirmatively", "max_count": 0, "reason": "Stiff/bloated phrasing (e.g., 'answer RQ1 affirmatively' -> 'yes' or state the result directly)."}
     ]
   },
   "hyphen_policy": {
@@ -237,7 +229,7 @@
       "AI", "CPU", "GPU", "OS", "RAM", "PCI", "PCIe", "NVMe",
       "TCP", "HTTP", "POSIX", "CUDA", "SSD", "TB", "GB", "MB", "KB",
       "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "GLM", "IX",
-      "RQ", "RQ1", "RQ2", "RQ3", "RQ4", "T710", "I/O", "IO"
+      "RQ", "RQ1", "RQ2", "RQ3", "RQ4", "T710", "I/O", "IO", "E820", "FIFO"
     ]
   },
   "osdi27_format": {

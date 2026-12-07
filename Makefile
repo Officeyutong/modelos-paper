@@ -1,4 +1,4 @@
-FIGS = figures/fig_rq1_cold_switch.pdf figures/fig_rq2_multimodel_slo.pdf figures/fig_rq3_ablation.pdf figures/fig_rq4_single_model.pdf
+FIGS = figures/fig_motivation.pdf figures/fig_rq1_cold.pdf figures/fig_rq1_switch.pdf figures/fig_rq2_slo.pdf figures/fig_rq2_ttft_lending.pdf figures/fig_rq3_ablation.pdf figures/fig_rq4_tpot.pdf figures/fig_rq4_flash_sweep.pdf figures/fig_rq4_footprint.pdf
 
 all: main.pdf
 

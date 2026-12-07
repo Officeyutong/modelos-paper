@@ -1,24 +1,39 @@
 {
+  "motivation_uvm_ms": {
+    "sizes": ["256 MiB", "1 GiB", "4 GiB"],
+    "uvm_fault": [73.0, 241.8, 1023.9],
+    "pinned_dma": [5.7, 22.6, 89.6],
+    "resident": [0.3, 0.9, 3.2]
+  },
+  "motivation_waste_pct": {
+    "labels": ["Idle\nVRAM", "Over\nRoom", "Idle\nKV"],
+    "values": [99.1, 86.5, 95.4]
+  },
   "rq1_cold_start_s": {
-    "labels": ["0.6B\nOurs", "0.6B\nCRIU", "0.6B\nSGL", "0.6B\nSLLM", "27B\nOurs", "27B\nllama", "27B\nvLLM", "Flash\nOurs", "Flash\nllama"],
+    "labels": ["Ours", "CRIU", "SGL", "SLLM", "Ours", "llama", "vLLM", "Ours", "llama"],
     "values": [7.00, 28.54, 58.67, 72.87, 9.46, 36.24, 678.48, 20.24, 50.71],
-    "groups": ["modelos", "baseline_gray", "baseline_b", "baseline_c", "modelos", "baseline_a", "baseline_b", "modelos", "baseline_a"]
+    "groups": ["modelos", "baseline", "baseline", "baseline", "modelos", "baseline", "baseline", "modelos", "baseline"]
   },
   "rq1_context_switch_s": {
-    "labels": ["0.6B\nOurs\nPark", "0.6B\nSLLM\nPark", "27B\nOurs\nPark", "27B\nSleep1\nPark", "27B\nOurs\nWake", "27B\nSleep2\nWake", "Flash\nOurs\nWake", "Flash\nStrata\nFresh"],
+    "labels": ["Ours", "SLLM", "Ours", "Sleep1", "Ours", "Sleep2", "Ours", "Strata*"],
     "values": [0.0656, 3.020, 0.0659, 10.324, 0.735, 24.962, 0.104, 31.082],
-    "groups": ["modelos_park", "baseline_c", "modelos_park", "baseline_c", "modelos", "baseline_b", "modelos", "baseline_a"]
+    "groups": ["modelos_park", "baseline", "modelos_park", "baseline", "modelos", "baseline", "modelos", "baseline"]
   },
   "rq2_multimodel_slo_pct": {
-    "labels": ["2M\nModelOS", "2M\nkvcached", "2M\nSleep2", "4M\nModelOS", "8M\nModelOS", "8M\nFixed"],
+    "labels": ["Ours", "kvcached", "Sleep2", "Ours", "Ours", "Fixed"],
     "values": [100.0, 100.0, 98.5, 81.8, 67.7, 45.2],
     "models_at_90pct": ["2/2", "2/2", "2/2", "2/4", "6/8", "5/8"],
-    "groups": ["modelos", "baseline_c", "baseline_b", "modelos", "modelos", "baseline_gray"]
+    "groups": ["modelos", "baseline", "baseline", "modelos", "modelos", "baseline_fixed"]
   },
   "rq2_eight_model_ttft_ms": {
-    "labels": ["ModelOS\nDeadline", "Fixed\nPlacement"],
+    "labels": ["Ours", "Fixed"],
     "values": [673.8, 3004.9],
-    "groups": ["modelos", "baseline_gray"]
+    "groups": ["modelos", "baseline_fixed"]
+  },
+  "rq2_six_model_completed": {
+    "labels": ["Ours", "Fixed"],
+    "values": [1346, 1169],
+    "groups": ["modelos", "baseline_fixed"]
   },
   "rq3_hardware_ablation_ms": {
     "labels": ["2 MiB\nTTFT", "Faults\nTTFT", "2 MiB\nTPOT", "Copy\nOverlap"],
@@ -26,13 +41,18 @@
     "baseline": [625.16, 8936.23, 17.68, 31.97]
   },
   "rq4_agent_decode_tpot_ms": {
-    "labels": ["0.6B 64t\nOurs", "0.6B 64t\nSGLang", "27B\nOurs", "27B Linux\nSame Img", "27B\nSGLang", "Flash\nOurs", "Flash\nllama"],
+    "labels": ["Ours", "SGL", "Ours", "Linux\nSame", "SGL", "Ours", "llama"],
     "values": [2.28, 5.48, 9.88, 10.69, 18.21, 11.97, 106.76],
-    "groups": ["modelos", "baseline_b", "modelos", "baseline_c", "baseline_b", "modelos", "baseline_a"]
+    "groups": ["modelos", "baseline", "modelos", "baseline_same", "baseline", "modelos", "baseline"]
   },
   "rq4_flash_sweep_ttft_ms": {
-    "labels": ["ModelOS\n1x", "llama\n1x", "ModelOS\n2x", "Strata\n2x"],
-    "values": [655.1, 9714.2, 668.8, 1190.0],
-    "groups": ["modelos", "baseline_b", "modelos", "baseline_a"]
+    "labels": ["Ours", "Strata", "llama", "Ours", "Strata"],
+    "values": [655.1, 1742.4, 9714.2, 668.8, 1190.0],
+    "groups": ["modelos", "baseline", "baseline", "modelos", "baseline"]
+  },
+  "rq4_footprint": {
+    "max_context_k": {"labels": ["Ours", "SGLang"], "values": [48.064, 15.760], "groups": ["modelos", "baseline"]},
+    "free_vram_gib": {"labels": ["Ours", "vLLM"], "values": [31.44, 28.85], "groups": ["modelos", "baseline"]},
+    "kernel_mib": {"labels": ["Ours", "Linux\nCore", "Linux\n+Mods"], "values": [4.27, 16.00, 21.08], "groups": ["modelos", "baseline_same", "baseline"]}
   }
 }

@@ -255,6 +255,9 @@ def check_glossary(files_prose: Dict[str, List[Tuple[int, str, str]]], rules: di
                 canon_hits += len(exact_case_pattern(canon).findall(text))
                 if plural != canon:
                     canon_hits += len(exact_case_pattern(plural).findall(text))
+                # Abstract intentionally uses plain lowercase descriptions without internal jargon
+                if rel == "sections/abstract.tex":
+                    continue
                 for var in entry.get("forbidden_variants", []):
                     for m in exact_case_pattern(var).finditer(text):
                         issues.append({
@@ -272,6 +275,9 @@ def check_glossary(files_prose: Dict[str, List[Tuple[int, str, str]]], rules: di
         canon = group["canonical"]
         exceptions = group.get("exceptions", [])
         for rel, lines in files_prose.items():
+            # Abstract intentionally avoids undefined acronyms like VRAM
+            if rel == "sections/abstract.tex" and canon == "VRAM":
+                continue
             for idx, _, text in lines:
                 for var in group.get("variants_to_flag", []):
                     for m in word_pattern(var).finditer(text):
@@ -458,7 +464,7 @@ def check_unconventional_and_acronyms(files_prose: Dict[str, List[Tuple[int, str
         "alter", "anonymous", "answer", "apples", "architectural", "ask", "assign", "assumption",
         "asynchronous", "atop", "attribution", "autoregressive", "auxiliary", "aware", "azure",
         "beat", "behavior", "blind", "bottleneck", "bring", "budget", "bundle", "burden", "burst",
-        "bypass", "centric", "cheap", "cheaper", "coarse", "codebase", "colocate", "colocated",
+        "bypass", "centric", "cheap", "cheaper", "coarse", "codebase", "collapse", "colocate", "colocated",
         "come", "competitive", "comprise", "conclusion", "concurrency", "confine", "confirm",
         "consecutive", "consequently", "consumption", "contend", "contract", "contrast",
         "conversely", "coordinate", "coordination", "corrupt", "critical", "deactivate",

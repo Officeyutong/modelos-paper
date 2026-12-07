@@ -11,6 +11,13 @@ make check
 
 ---
 
+## 0. Voice & Tone Principle (写作基调)
+
+- **Plain, direct, concrete English**: Prefer short sentences and direct verbs over stiff or bloated academic phrasing (e.g., prefer `but` / `while` over repeating `whereas`; say the concrete result instead of `answer RQ1 affirmatively`).
+- **Clear stance and mild punch are welcome**: Strong, opinionated systems writing (e.g., `blind kernel`, `collapses into a pure function`, `fresh startup`, `bare metal`) reads like a human OSDI author and is **encouraged**, as long as claims are backed by measurements rather than empty hype (`groundbreaking`, `revolutionary`, `game-changer`).
+
+---
+
 ## 1. Canonical Terminology Glossary (核心术语表)
 
 Use **one** exact spelling and capitalization for each concept across all sections (`abstract` through `conclusion`):
@@ -24,7 +31,7 @@ Use **one** exact spelling and capitalization for each concept across all sectio
 | **Step** / **Steps** | 执行步 | — | Capitalize for the ModelOS abstraction; lowercase only for generic steps |
 | **Relocatable Canonical Program(s)** | 可重定位规范程序 | `relocatable GPU program(s)`, `relocatable canonical program(s)` | Pick one canonical name everywhere |
 | **Step Policy** / **Step Policies** | Step 策略 | `step policy`, `step policies` | Capitalize consistently |
-| **VRAM** | 显存 | `GPU memory`, `device memory`, `video memory` | Expand on first body use: `video random access memory (VRAM)` |
+| **VRAM / GPU memory** | 显存 | `device memory`, `video memory` | Both `GPU memory` and `VRAM` are allowed; expand `VRAM` on first body use |
 | **user space** | 用户态 | `userspace`, `user-space` | Exception: proper noun `Checkpoint/Restore In Userspace (CRIU)` |
 | **replayable page faults** | 可重放页故障 | `replayable faults` | Keep full form |
 | **host** (single machine) / **server** (datacenter) | 主机 / 服务器 | `box`, `machine` | Avoid mixing `host`/`server`/`node` for the exact same entity |
@@ -47,7 +54,7 @@ Only clear LLM clichés / empty hype words (normal systems prose like `leverage`
 ### Tier 2 — Soft Watchlist (Frequency-capped)
 - `whereas` (cap: **<= 6** in full paper)
 - `crucial` (cap: **0**, except hardware brand `Crucial T710`)
-- `cleanly` (cap: **<= 1**), `paradigm` (cap: **<= 1**), `collapses` (cap: **0**), `affirmatively` (cap: **0**)
+- `cleanly` (cap: **<= 1**), `paradigm` (cap: **<= 1**), `affirmatively` (cap: **0**)
 
 ---
 

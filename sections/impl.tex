@@ -4,7 +4,7 @@
 
 \sys{} maps the two layer design of \S\ref{sec:design} onto a standalone ring 0 kernel written in Rust that boots directly on bare x86-64 hardware or inside a KVM guest with VFIO GPU passthrough.
 % \sys{} 将 \S\ref{sec:design} 的双层设计映射到用 Rust 编写的独立 ring 0 内核，直接引导在裸机 x86-64 硬件或带 VFIO GPU 直通的 KVM 虚拟机中。
-Minimal early boot x86 initialization handles the boot header, decompression, E820 memory map discovery, ACPI table parsing, and application processor startup, after which the Rust owner loop assumes complete ownership of all devices.
+Minimal early boot x86 initialization handles the boot header, decompression, E820 memory map discovery, Advanced Configuration and Power Interface (ACPI) table parsing, and application processor startup, after which the Rust owner loop assumes complete ownership of all devices.
 % 极简的早期 x86 引导代码处理引导头、解压、E820 内存图发现、ACPI 表解析及从核启动，随后 Rust 主控循环全面接管所有设备。
 
 \subsection{Polling Owner Core and Network Runtime}
@@ -18,18 +18,18 @@ One dedicated owner core runs a continuous polling loop over four hardware inter
 % （2）轮询 NVMe 提交与完成队列，将权重与前缀块区间直接读入物理内存；
 (3)~GPU GPFIFO command rings, completion memory words, replayable page fault buffers, and access counter notification buffers; and
 % （3）GPU GPFIFO 命令环、完成内存字、可重放页故障缓冲区与访问计数器通知缓冲区；以及
-(4)~lockless descriptor rings dispatching CPU MoE expert kernels and auxiliary tasks to dedicated worker cores.
-% （4）无锁描述符环，将 CPU MoE 专家算子与辅助任务派发至专用工作核。
-When all queues are quiet, cores sleep directly on completion memory addresses using hardware \texttt{UMWAIT} and \texttt{MWAIT} instructions, achieving fully polled execution with 0 delivered hardware interrupts across active serving windows.
-% 当所有队列空闲时，处理器核通过硬件 \texttt{UMWAIT} 与 \texttt{MWAIT} 指令直接在完成内存地址上休眠，在活跃服务窗口内实现 0 硬件中断的全轮询执行。
+(4)~lockless single producer single consumer descriptor rings dispatching vectorized CPU MoE expert kernels and copy assisted prompt workers to dedicated worker cores.
+% （4）无锁单生产者单消费者描述符环，将 AVX2 CPU MoE 专家算子与拷贝辅助提示词工作项派发至专用工作核。
+Because Step submission is non blocking, GPU compute executes asynchronously while the owner advances HTTP framing, tokenization, NVMe queues, and worker dispatch; when all queues are quiet, cores sleep directly on completion or descriptor state words using bounded hardware \texttt{UMONITOR}/\texttt{UMWAIT} and \texttt{MWAIT} instructions, achieving fully polled execution with 0 delivered hardware interrupts across active serving windows.
+% 由于 Step 提交是非阻塞的，GPU 计算异步执行期间主控核继续推进 HTTP 组帧、分词、NVMe 队列与工作核派发；当所有队列空闲时，处理器核通过有界硬件 \texttt{UMONITOR}/\texttt{UMWAIT} 与 \texttt{MWAIT} 指令直接在完成字或描述符状态字上休眠，在活跃服务窗口内实现 0 硬件中断的全轮询执行。
 
 \subsection{Direct GPU Control and Relocatable Programs}
 % GPU 直接控制与可重定位程序
 
-\sys{} captures GPU initialization once and replays it at boot, establishing direct ownership over GPU page tables supporting 2~MiB large pages, compute channels, independent copy engine channels, hardware semaphores, and GPFIFO doorbells.
-% \sys{} 一次捕获 GPU 初始化序列并在引导时重放，从而建立对支持 2~MiB 大页的 GPU 页表、计算通道、独立拷贝引擎通道、硬件信号量与 GPFIFO 门铃的直接掌控。
-At runtime, \sys{} communicates directly with GPU hardware rings and firmware protocols.
-% 运行时 \sys{} 直接与 GPU 硬件命令环及固件协议通信。
+\sys{} captures GPU initialization once into a CRC32 checked boot tape and replays it asynchronously at boot, executing PCI and register aperture memory mapped I/O (MMIO) writes, VRAM initialization, and live GPU System Processor (GSP) firmware remote procedure calls (RPCs) over the hardware message ring while live patching timer offsets and sniffing channel allocation RPCs to discover instance blocks and firmware handles.
+% \sys{} 将 GPU 初始化序列一次性捕获为经 CRC32 校验的引导记录并在启动时异步重放，执行 PCI 与寄存器窗口内存映射 I/O（MMIO）写、显存初始化及硬件消息环上的实时 GPU 系统处理器（GSP）固件远程过程调用（RPC），同时实时修补时钟偏移并嗅探通道分配 RPC 以发现实例块与固件句柄。
+After configuring interleaved runlist scheduling and compute preemption, \sys{} bypasses libcuda completely: it walks the inherited five level 57 bit GPU page tables to manage 2~MiB large leaves directly, parses and relocates native compiled CUDA binaries into segmented VRAM base address register (BAR) mappings, rings GPFIFO doorbells directly from the owner loop, and drives independent copy engine channels, hardware semaphores, and fault and access counter rings.
+% 在配置交错运行列表调度与计算抢占后，\sys{} 完全绕过 libcuda：直接遍历继承的五级 57 位 GPU 页表管理 2~MiB 大页叶项，将原生编译 CUDA 二进制解析并重定位写入分段显存基址寄存器（BAR）映射，由主控循环直接敲响 GPFIFO 门铃，并直驱独立拷贝引擎通道、硬件信号量及页故障与访问计数器环。
 GPU sequences composed from compute graphs or imported from boot captures both lower into a single relocatable \texttt{ProgramTemplate} representation indexed by geometry key.
 % 无论是计算图合成还是启动捕获导入的 GPU 序列，均下沉为按几何键索引的统一可重定位 \texttt{ProgramTemplate} 表示。
 During Step construction, the owner core reuses storage vectors from completed Steps across the memory and DMA controllers, applies relocation patches in place for weight, KV, and metadata addresses, and rings the GPFIFO doorbell through a uniform \texttt{StepTicket} post, poll, and completion interface.
@@ -40,8 +40,8 @@ For sparse MoE steps executing cold experts on CPU cores, worker threads quantiz
 % 针对在 CPU 核上执行冷专家的稀疏 MoE 步骤，工作线程将输入隐状态一次性量化至该层全部路由专家复用的共享激活缓冲区，消除了逐专家重复转换开销。
 Pluggable Step Policies compile against the narrow \texttt{os/policy-abi} application binary interface (ABI) and emit compact target tables ordered by layer that kernel substrate mechanisms execute directly.
 % 可插拔 Step 策略针对窄应用程序二进制接口（ABI）\texttt{os/policy-abi} 编译，输出按层排列的紧凑目标表并由内核基座机制直接执行。
-Standalone policy crates build independently against \texttt{os/policy-abi}, whereas training updates in \texttt{os/engine/training.rs} pin weight, first and second Adam moment, and private gradient objects through the identical \texttt{Step} and \texttt{BoundProgram} device submission interface used for serving.
-% 独立策略包直接针对 \texttt{os/policy-abi} 独立构建，而 \texttt{os/engine/training.rs} 中的训练更新通过与推理服务完全相同的 \texttt{Step} 与 \texttt{BoundProgram} 设备提交接口锁定权重、一二阶 Adam 动量与私有梯度对象。
+Standalone policy crates build independently against \texttt{os/policy-abi} and can be hot loaded as dynamic ELF policy objects between Steps without rebuilding the kernel, while \texttt{os/engine/training.rs} implements a host unit tested training harness that pins weight, first and second Adam moment, and private gradient objects through the identical \texttt{Step} and \texttt{BoundProgram} device submission interface used for serving.
+% 独立策略包直接针对 \texttt{os/policy-abi} 构建并可在 Step 间隙作为动态 ELF 策略对象热加载而无需重编内核，而 \texttt{os/engine/training.rs} 实现了一套经主机单元测试验证的训练生命周期框架，通过与推理服务完全相同的 \texttt{Step} 与 \texttt{BoundProgram} 设备提交接口锁定权重、一二阶 Adam 动量与私有梯度对象。
 
 \subsection{Model Family Integration and Code Footprint}
 % 模型家族集成与代码规模
@@ -54,42 +54,14 @@ Our implementation integrates three production model families:
 % （1）\textbf{稠密 Transformer}，包括用于多模型复用负载的 Qwen3-0.6B 与 Qwen3-8B；
 (2)~\textbf{Hybrid Recurrent Attention}, realized by Qwen3.5-27B in 4 bit floating point (NVFP4) precision, combining Gated DeltaNet linear recurrence, full attention, prefill index tables retained across recurrent and attention layers, and MTP speculative decoding; and
 % （2）\textbf{混合循环注意力模型}，以 4 比特浮点（NVFP4）精度的 Qwen3.5-27B 实现，结合 Gated DeltaNet 线性循环、全注意力、跨循环与注意力层保留的预填充索引表及 MTP 投机解码；以及
-(3)~\textbf{Oversubscribed Sparse MoE}, realized by GLM-4.7-Flash with 512 routed experts and shared feed forward layers, exceeding 32~GiB VRAM through resident expert VRAM caching, reusing shared quantization buffers, accumulating routed expert counts in groups, asynchronous copy engine staging, and polling CPU worker cores.
-% （3）\textbf{超显存稀疏 MoE}，以含 512 个路由专家与共享前馈层的 GLM-4.7-Flash 实现，借助常驻专家显存缓存、复用共享量化缓冲区、分组累加路由专家计数、异步拷贝引擎暂存与轮询 CPU 工作核突破 32~GiB 显存上限。
+(3)~\textbf{Oversubscribed Sparse MoE}, realized by GLM-4.7-Flash with 512 routed experts and shared feed forward layers, exceeding single GPU VRAM through resident expert VRAM caching, reusing shared quantization buffers, accumulating routed expert counts in groups, asynchronous copy engine staging, and polling CPU worker cores.
+% （3）\textbf{超显存稀疏 MoE}，以含 512 个路由专家与共享前馈层的 GLM-4.7-Flash 实现，借助常驻专家显存缓存、复用共享量化缓冲区、分组累加路由专家计数、异步拷贝引擎暂存与轮询 CPU 工作核突破单卡显存上限。
 
 The complete standalone operating system comprises \textbf{67,328 lines of production Rust} across the kernel substrate, device drivers, network stack, Step Policies, and all three model bindings, compiling to a \textbf{4.27~MiB} kernel \texttt{.text} image.
 % 整套独立操作系统横跨内核基座、设备驱动、网络协议栈、Step 策略与三类模型绑定，共计 \textbf{67,328 行生产 Rust 代码}，编译后的内核 \texttt{.text} 镜像仅 \textbf{4.27~MiB}。
-Table~\ref{tab:loc} breaks down production code volume by subsystem.
-% 表~\ref{tab:loc} 按子系统列出了生产代码规模分布。
-The reusable ring 0 kernel substrate and bare metal device drivers account for 49,722 lines, representing 73.9\% of the codebase, whereas declarative bindings for all three model families plus a 1,697 line shared activation and Linux adapter (used to execute the identical Model Image on Linux in \S\ref{sec:eval}) span 16,699 lines and the entire pluggable Step Policies layer occupies just \textbf{907 lines}, or 1.3\% of the system.
-% 可复用的 ring 0 内核基座与裸机设备驱动占 49,722 行（占总代码量的 73.9\%），三大模型家族的声明式绑定与用于 \S\ref{sec:eval} 在 Linux 上运行同一 Model Image 的 1,697 行共享激活及 Linux 适配层共占 16,699 行，而整个可插拔 Step 策略层仅占 \textbf{907 行}（仅占全系统的 1.3\%）。
+The reusable ring 0 kernel substrate and bare metal device drivers account for 49,722 lines, representing 73.9\% of the codebase (13,546 lines for the GPU driver, MMU, and relocatable programs; 10,462 for the Step engine and policy ABI; 9,265 for Model Images and activation loading; 8,778 for the global memory manager and polled NVMe; and 7,671 for boot, PCI, NIC, TCP, and HTTP/SSE).
+% 可复用的 ring 0 内核基座与裸机设备驱动占 49,722 行（占总代码量的 73.9\%）。
+Declarative bindings for all three model families (10,257 lines for GLM-4.7-Flash and 4,745 for Qwen3/Qwen3.5) plus a 1,697 line shared activation and Linux adapter (used to execute the identical Model Image on Linux in \S\ref{sec:eval}) span 16,699 lines (24.8\%), while the entire pluggable Step Policies layer occupies just \textbf{907 lines}, or 1.3\% of the system.
+% 三大模型家族的声明式绑定与用于 \S\ref{sec:eval} 在 Linux 上运行同一 Model Image 的 1,697 行共享激活及 Linux 适配层共占 16,699 行（24.8\%），而整个可插拔 Step 策略层仅占 \textbf{907 行}（仅占全系统的 1.3\%）。
 This compact policy footprint demonstrates that placing hardware control directly underneath semantic OS abstractions simplifies scheduling and memory tiering compared to user space engines burdened with hundreds of driver workarounds.
 % 如此紧凑的策略代码量印证了将硬件控制直接置于语义化操作系统抽象之下，相较背负数百项驱动绕行逻辑的用户态引擎，直接简化了调度与内存分层实现。
-
-\begin{table}[t]
-\centering
-\caption{Production Rust code breakdown of \sys{} across kernel substrate, Step Policies, and model bindings.}
-% \sys{} 在内核基座、Step 策略与模型绑定上的生产 Rust 代码行数分布。
-\label{tab:loc}
-\scriptsize
-\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.75cm} r r @{}}
-\toprule
-\textbf{Subsystem} & \textbf{Lines} & \textbf{Share} \\
-\midrule
-GPU driver, MMU, and relocatable programs & 13,546 & 20.1\% \\
-Step engine, resources, and policy ABI & 10,462 & 15.5\% \\
-Model Images and activation loader & 9,265 & 13.8\% \\
-Global memory manager and polled NVMe & 8,778 & 13.0\% \\
-Platform boot, PCI, NIC, TCP, and HTTP/SSE & 7,671 & 11.4\% \\
-\midrule
-\textbf{Reusable Kernel Substrate Subtotal} & \textbf{49,722} & \textbf{73.9\%} \\
-\textbf{Pluggable Step Policies} & \textbf{907} & \textbf{1.3\%} \\
-Sparse MoE GLM-4.7-Flash binding & 10,257 & 15.2\% \\
-Dense and hybrid Qwen3 / Qwen3.5 bindings & 4,745 & 7.0\% \\
-Shared model activation and Linux adapter & 1,697 & 2.5\% \\
-\midrule
-\textbf{Total Production Rust} & \textbf{67,328} & \textbf{100.0\%} \\
-\bottomrule
-\end{tabular}
-\end{table}

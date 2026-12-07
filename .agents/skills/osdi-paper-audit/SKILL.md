@@ -33,7 +33,7 @@ Run this workflow before and after editing any `.tex` file in `modelos-paper`.
 
 3. **Review `WARN` items and unconventional-term statistics**:
    - **Glossary drift**: Standardize capitalization and preferred terms (`Model Image`, `Model Instance`, `Model Object`, `Step`, `Relocatable Canonical Program`, `Step Policy`, `VRAM`, `user space`).
-   - **AI Soft Watchlist**: Trim over-cap LLM tells (`whereas <= 6`, `affirmatively`, `collapses`, `cleanly`). Normal systems prose (`leverage`, `utilize`, `seamless`, `unlocks`, `fresh`, `bare metal`, `heavyweight`, `lightweight`) is allowed.
+   - **Voice & AI Soft Watchlist**: Keep prose plain, direct, and crisp; opinionated/punchy systems phrasing (`blind kernel`, `collapses into`, `fresh`, `bare metal`, `leverage`, `utilize`, `seamless`, `unlocks`) is welcome when backed by data. Only trim stiff/bloated LLM tells (`whereas <= 6`, `affirmatively`, `cleanly`, `paradigm`).
    - **Jargon & Unconventional Terminology**: Focus on ambiguous jargon (`stock`, `vanilla`, `bolted-on`) and informal shorthands (`ctx`, `tok`, `pts`), review the full domain-jargon inventory (counts + first appearance) to ensure every specialized term is defined on first use, and inspect any statistically discovered unlisted terms.
    - **Acronyms**: Expand any flagged undefined acronym on first body appearance.
    - **OSDI '27 Legibility & Policy**: Check `\scriptsize` tables for B&W print readability, verify `\author{Paper \#XXX}` is replaced with the real HotCRP ID before submission, and confirm whether an OSDI '27 AI/coding-agent disclosure is required in `sections/impl.tex`.

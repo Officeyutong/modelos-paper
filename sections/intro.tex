@@ -55,10 +55,10 @@ Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneat
 
 We evaluate \sys{} across dense, hybrid recurrent attention, and oversubscribed sparse MoE models against Linux serving engines and the identical Model Image running on Linux (\S\ref{sec:eval}).
 % 我们在稠密、混合循环注意力与超显存稀疏 MoE 三类模型上，将 \sys{} 与 Linux 服务引擎及运行在 Linux 上的相同 Model Image 进行对照评估（\S\ref{sec:eval}）。
-On the identical 27B Model Image, \sys{} lowers TTFT by 13.1\% and TPOT by 8.2\% with zero runtime interrupts, while reclaiming over 2.5~GiB of VRAM to serve 3.05$\times$ longer contexts.
-% 在完全相同的 27B Model Image 上，\sys{} 零中断将 TTFT 降低 13.1\%、TPOT 降低 8.2\%，并回收超过 2.5~GiB 显存以支撑长 3.05 倍的上下文。
-Across serving workloads, \sys{} accelerates short requests and dense batches by 2.4$\times$, lowers sparse MoE latency by up to 14.83$\times$, gains up to 36.2$\times$ directly from kernel managed GPU memory hardware, cuts eight model median TTFT by 4.46$\times$, speeds up cold starts by up to 71.7$\times$, and wakes parked models in tens to hundreds of milliseconds, up to 34.0$\times$ faster than vLLM Sleep Level 2 and 299$\times$ faster than fresh Strata startup.
-% 横跨各类服务负载，\sys{} 将短请求与稠密批吞吐加速 2.4 倍、稀疏 MoE 延迟压低最高 14.83 倍、直接从内核托管 GPU 内存硬件获得最高 36.2 倍加速、八模型中位 TTFT 降低 4.46 倍、冷启动加速最高 71.7 倍，并在数十至数百毫秒内唤醒停放模型，较 vLLM Sleep Level 2 最高快 34.0 倍、较 Strata 全新启动快 299 倍。
+On the identical 27B Model Image, \sys{} lowers TTFT by 11.6\% (1.13$\times$ faster) and TPOT by 7.6\% (1.08$\times$ faster) with zero runtime interrupts, while reclaiming over 2.5~GiB of VRAM to serve 3.05$\times$ longer contexts.
+% 在完全相同的 27B Model Image 上，\sys{} 零中断将 TTFT 降低 11.6\%（快 1.13 倍）、TPOT 降低 7.6\%（快 1.08 倍），并回收超过 2.5~GiB 显存以支撑长 3.05 倍的上下文。
+Across serving workloads, \sys{} accelerates short requests and dense batches by 2.4$\times$, lowers sparse MoE latency by up to 14.83$\times$, avoids eager full context preallocation via on demand 2~MiB GPU page fault backing for a 36.2$\times$ TTFT speedup (1.16$\times$ on 20K agent traces), cuts eight model median TTFT by 4.46$\times$ to 21.8$\times$, speeds up cold starts by up to 71.7$\times$ (1.54--2.51$\times$ on sparse MoE), and wakes parked models in tens to hundreds of milliseconds, up to 34.0$\times$ faster than vLLM Sleep Level 2 on 27B and in 104~ms from host RAM on Flash (299$\times$ faster than 31.08~s fresh Strata startup because Strata lacks park and wake).
+% 横跨各类服务负载，\sys{} 将短请求与稠密批吞吐加速 2.4 倍、稀疏 MoE 延迟压低最高 14.83 倍，通过按需 2~MiB GPU 页故障支持规避急切全上下文预分配实现 36.2 倍 TTFT 加速（20K 智能体轨迹上为 1.16 倍），八模型中位 TTFT 降低 4.46 至 21.8 倍，冷启动加速最高 71.7 倍（稀疏 MoE 上 1.54--2.51 倍），并在数十至数百毫秒内唤醒停放模型，27B 上较 vLLM Sleep Level 2 快 34.0 倍，Flash 从主机内存 104~ms 热唤醒较因缺乏停放唤醒而需 31.08~s 全新启动的 Strata 快 299 倍。
 
 This paper makes three contributions:
 % 本文做出以下三项贡献：

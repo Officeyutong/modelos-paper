@@ -15,25 +15,35 @@
     "groups": ["modelos", "baseline", "baseline", "baseline", "modelos", "baseline", "baseline", "modelos", "baseline"]
   },
   "rq1_context_switch_s": {
-    "labels": ["Ours", "SLLM", "Ours", "Sleep1", "Ours", "Sleep2", "Ours", "Strata*"],
-    "values": [0.0656, 3.020, 0.0659, 10.324, 0.735, 24.962, 0.104, 31.082],
-    "groups": ["modelos_park", "baseline", "modelos_park", "baseline", "modelos", "baseline", "modelos", "baseline"]
+    "labels": ["Ours", "SLLM", "Ours", "S2", "Ours", "S1", "Ours", "S1", "S2", "Warm", "Cold", "Strata*"],
+    "values": [0.0656, 3.020, 0.0596, 0.602, 0.0659, 10.324, 0.735, 1.390, 24.962, 0.104, 20.24, 31.082],
+    "groups": ["modelos_park", "baseline", "modelos_park", "baseline", "modelos_park", "baseline", "modelos", "baseline", "baseline", "modelos", "modelos_cold", "baseline"]
   },
   "rq2_multimodel_slo_pct": {
-    "labels": ["Ours", "kvcached", "Sleep2", "Ours", "Ours", "Fixed"],
-    "values": [100.0, 100.0, 98.5, 81.8, 67.7, 45.2],
-    "models_at_90pct": ["2/2", "2/2", "2/2", "2/4", "6/8", "5/8"],
-    "groups": ["modelos", "baseline", "baseline", "modelos", "modelos", "baseline_fixed"]
+    "below_wall": {
+      "labels": ["Ours", "kv/MPS\n/TS", "Sleep2", "Ours", "MPS", "kvcached", "TS", "Sleep2"],
+      "values": [100.0, 100.0, 98.5, 81.8, 99.92, 88.9, 88.0, 37.4],
+      "models_at_90pct": ["2/2", "2/2", "2/2", "2/4", "4/4", "3/4", "3/4", "0/4"],
+      "groups": ["modelos", "baseline", "baseline", "modelos", "baseline", "baseline", "baseline", "baseline"]
+    },
+    "beyond_wall": {
+      "labels": ["kvcached", "Sleep2", "Ours\n(full)", "Ours\n(win.)", "Fixed", "kv/S1/S2\n/SLLM"],
+      "values": [0.0, 13.7, 71.9, 67.7, 45.2, 0.0],
+      "models_at_90pct": ["0/6", "0/6", "1,267r", "6/8", "5/8", "0/8"],
+      "fail_tags": ["OOM", "", "", "", "", "OOM/fail"],
+      "groups": ["baseline", "baseline", "modelos", "modelos", "baseline_fixed", "baseline"]
+    }
   },
   "rq2_eight_model_ttft_ms": {
-    "labels": ["Ours", "Fixed"],
-    "values": [673.8, 3004.9],
-    "groups": ["modelos", "baseline_fixed"]
+    "windows": ["31-req\nWin.", "1,267-req\nFull"],
+    "modelos": [673.8, 154.1],
+    "fixed": [3004.9, 3359.0]
   },
   "rq2_six_model_completed": {
-    "labels": ["Ours", "Fixed"],
-    "values": [1346, 1169],
-    "groups": ["modelos", "baseline_fixed"]
+    "labels": ["Ours", "Fixed", "kvcached"],
+    "values": [1346, 1169, 0],
+    "groups": ["modelos", "baseline_fixed", "baseline"],
+    "sleep2_slo_pct": 13.7
   },
   "rq3_hardware_ablation_ms": {
     "labels": ["2 MiB\nTTFT", "Faults\nTTFT", "2 MiB\nTPOT", "Copy\nOverlap"],
@@ -48,7 +58,18 @@
   "rq4_flash_sweep_ttft_ms": {
     "labels": ["Ours", "Strata", "llama", "Ours", "Strata"],
     "values": [655.1, 1742.4, 9714.2, 668.8, 1190.0],
-    "groups": ["modelos", "baseline", "baseline", "modelos", "baseline"]
+    "groups": ["modelos", "baseline", "baseline", "modelos", "baseline"],
+    "tpot_panel": {
+      "sweep_18pt_min_ms": 11.61,
+      "sweep_18pt_max_ms": 13.92,
+      "sharegpt_4cli_med_ms": 11.70,
+      "sharegpt_4cli_p99_ms": 12.16,
+      "agent_ours_ms": 11.97,
+      "agent_strata_med_ms": 10.09,
+      "agent_strata_p99_ms": 12.02,
+      "agent_strata_ttft_s": 25.48,
+      "agent_llama_ms": 106.76
+    }
   },
   "rq4_footprint": {
     "max_context_k": {"labels": ["Ours", "SGLang"], "values": [48.064, 15.760], "groups": ["modelos", "baseline"]},

@@ -82,8 +82,8 @@ To answer RQ2, we replay Azure and BurstGPT traces across 2 to 16 colocated mode
 \centering
 \includegraphics[width=0.80\columnwidth]{figures/fig_rq2_slo.pdf}
 \vspace{-5pt}
-\caption{Request SLO attainment and 90\% model counts across two, four, and eight colocated models on Azure traces.}
-% Azure 轨迹上 2、4、8 模型同机部署时的请求 SLO 达成率与 90\% 达标模型数。
+\caption{Request SLO attainment and 90\% model counts below (2M, 4M) and beyond (6M, 8M) the 32~GiB VRAM wall on Azure traces.}
+% Azure 轨迹上 32~GiB 显存墙内外（2M、4M 对 6M、8M）的请求 SLO 达成率与 90\% 达标模型数。
 \label{fig:rq2_slo}
 \vspace{-9pt}
 \end{figure}
@@ -92,8 +92,8 @@ To answer RQ2, we replay Azure and BurstGPT traces across 2 to 16 colocated mode
 \centering
 \includegraphics[width=0.80\columnwidth]{figures/fig_rq2_ttft_lending.pdf}
 \vspace{-5pt}
-\caption{Global coordination gains: eight model median TTFT (left, 4.46$\times$ lower than fixed) and six model lending completions (right, +15.1\%).}
-% 全局资源协调收益：左图八模型中位 TTFT（较固定放置低 4.46 倍），右图六模型借用完成量（+15.1\%）。
+\caption{Global coordination gains: eight model median TTFT on 31 request window (4.46$\times$) and 1,267 request trace (21.8$\times$, left), and six model lending completions (+15.1\%, right) where kvcached OOMs.}
+% 全局资源协调收益：左图八模型在 31 笔窗口（4.46 倍）与 1,267 笔完整轨迹（21.8 倍）的中位 TTFT，右图六模型借用完成量（+15.1\%，kvcached 触发 OOM）。
 \label{fig:rq2_lending}
 \vspace{-9pt}
 \end{figure}
@@ -222,8 +222,8 @@ To answer RQ4, we evaluate the identical 27B Model Image on \sys{} vs Linux, 0.6
 \centering
 \includegraphics[width=0.80\columnwidth]{figures/fig_rq4_flash_sweep.pdf}
 \vspace{-5pt}
-\caption{GLM-4.7-Flash median TTFT at 0.125~req/s for standard (1x) and doubled (2x) output lengths.}
-% 超显存 GLM-4.7-Flash 在 0.125~req/s 标准（1x）与倍增（2x）输出长度下的中位 TTFT。
+\caption{GLM-4.7-Flash performance: 0.125~req/s median TTFT for 1x and 2x lengths (left) and decode TPOT across the 18 point sweep (11.61--13.92~ms), 4 client ShareGPT, and 5 request agent trace (right).}
+% 超显存 GLM-4.7-Flash 性能：左图 0.125~req/s 1x 与 2x 长度中位 TTFT，右图 18 点扫描（11.61--13.92~ms）、4 客户端 ShareGPT 与 5 笔智能体解码 TPOT。
 \label{fig:rq4_flash}
 \vspace{-9pt}
 \end{figure}

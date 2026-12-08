@@ -2,8 +2,8 @@
 % 系统设计
 \label{sec:design}
 
-\sys{} is a model native operating system that replaces process oriented OS and driver stacks with reusable model abstractions while keeping serving policies and model declarations cleanly separated inside ring 0.
-% \sys{} 是一种模型原生操作系统，用可复用的模型抽象取代面向进程的操作系统与驱动栈，并在 ring 0 内保持服务策略与模型声明的清晰分离。
+\sys{} is a model native operating system that replaces process oriented OS and driver stacks with reusable model abstractions while keeping serving policies and model declarations separate inside ring 0.
+% \sys{} 是一种模型原生操作系统，用可复用的模型抽象取代面向进程的操作系统与驱动栈，并在 ring 0 内保持服务策略与模型声明清晰分离。
 Four OS design goals derived from our motivation (\S\ref{sec:motivation}) govern its architecture:
 % 源自研究动机（\S\ref{sec:motivation}）的四项操作系统设计目标主导了其架构：
 \begin{itemize}
@@ -32,7 +32,7 @@ On request arrival, one dedicated lock free polling owner core parses and tokeni
 
 To expose model semantics to the kernel substrate without tying the OS to any single serving engine, \sys{} replaces executables, processes, anonymous virtual memory pages, static graphs, and thread schedulers with five reusable abstractions.
 % 为在不将操作系统绑定到任何单一服务引擎的前提下向内核基座暴露模型语义，\sys{} 以五种可复用抽象取代可执行文件、进程、匿名虚拟内存页、静态图与线程调度器。
-A \emph{Model Image} is an immutable bundle carrying unmodified production operator kernels (e.g., cuBLAS, SGLang, vLLM, and Strata binaries), compute graph recipes, weight layouts, and tokenizer metadata, satisfying Goal 4 with no custom kernel rewrites and onboarding new model families declaratively (Goal 3).
+A \emph{Model Image} is an immutable bundle carrying unmodified production operator kernels (e.g., cuBLAS, SGLang, vLLM, and Strata binaries), compute graph recipes, weight layouts, and tokenizer metadata, satisfying Goal 4 with no custom kernel rewrites and adding new model families declaratively (Goal 3).
 % \emph{Model Image} 是携带未修改生产算子内核（如 cuBLAS、SGLang、vLLM 与 Strata 二进制）、计算图配方、权重布局与分词元数据的不可变包，无需重写算子即可满足目标 4 并以声明式方式接入新模型家族（目标 3）。
 A \emph{Model Instance} is a live instantiation of an Image whose residency, active programs, and worker assignments adapt dynamically across Active and Parked states (Goal 2).
 % \emph{Model Instance} 是 Image 的活体实例，其内存驻留、活跃程序与工作核分配随负载动态调整，并在 Active 与 Parked 状态间快速切换（目标 2）。
@@ -43,8 +43,8 @@ A \emph{Step} is one execution round structured as a hardware dependency graph s
 Finally, a \emph{Relocatable Canonical Program} (\S\ref{sec:reloc}) decouples compiled GPU command streams from fixed virtual addresses so live tensor and KV bindings patch in place across Steps and switches (Goals 2 and 4).
 % 最后，\emph{可重定位规范程序}（\S\ref{sec:reloc}）将已编译 GPU 命令流与固定虚拟地址解耦，使活跃张量与 KV 绑定跨 Step 与切换原地修补（目标 2 与目标 4）。
 
-Work advances through Steps via an inference \emph{Request}, which unifies prefill, decode, prefix reuse, and speculative decoding under one progress frontier, or a training \emph{Job}, which leases weights, optimizer moments, and temporary gradient buffers across forward, backward, and optimizer Steps.
-% 计算通过推理 \emph{Request}（在统一进度前沿下统筹预填充、解码、前缀复用与投机解码）或训练 \emph{Job}（跨前向、反向与优化器 Step 租用权重、优化器动量与临时梯度缓冲）经由 Step 推进。
+Work advances through Steps via an inference \emph{Request}, which unifies prefill, decode, prefix reuse, and speculative decoding under one progress frontier (the same Step interface also accommodates fine tuning Jobs leasing weights, optimizer moments, and temporary gradients).
+% 计算通过推理 \emph{Request}（在统一进度前沿下统筹预填充、解码、前缀复用与投机解码）经由 Step 推进（同一 Step 接口亦可承载租用权重、优化器动量与临时梯度的微调 Job）。
 Together, these abstractions give the OS semantic visibility over every byte and compute cycle while serving as a reusable foundation for serving systems.
 % 这些抽象共同赋予操作系统对每字节与每计算周期的语义可见性，并构成构建服务系统的可复用基座。
 
@@ -63,8 +63,8 @@ Every GPU launch sequence, whether composed from a Model Image's declarative gra
 % 每段 GPU 启动序列（无论由 Model Image 声明式图合成还是由离线解析的引擎捕获导入）均下沉为按批次几何索引的可重定位规范程序。
 Rather than embedding fixed virtual addresses into command buffers, each program separates immutable compiled operator encodings from live physical bindings across two relocatable artifacts: operator launch descriptors and the GPU command stream itself.
 % 每份程序不再将固定虚拟地址写死在命令缓冲中，而是在算子启动描述符与 GPU 命令流两类可重定位工件中将不可变算子编码与实时物理绑定解耦。
-Typed relocation records identify every address bearing field, such as kernel arguments, completion signals, copy targets, and device semaphores, and partition into static per slot entries patched once on residency change and dynamic per Step entries patched during steady state execution.
-% 带类型的重定位记录标出算子参数、完成信号、拷贝目标与设备信号量等全部含地址字段，并划分为驻留变化时修补一次的槽级静态条目与稳态执行期修补的步级动态条目。
+Typed relocation records identify every address field, such as kernel arguments, completion signals, copy targets, and device semaphores, and partition into static per slot entries patched once on residency change and dynamic per Step entries patched during steady state execution.
+% 带类型的重定位记录标出算子参数、完成信号、拷贝目标与设备信号量等全部地址字段，并划分为驻留变化时修补一次的槽级静态条目与稳态执行期修补的步级动态条目。
 Dynamic request parameters, including token IDs, positions, sequence lengths, and KV block indices, live strictly in relocatable parameter tables uploaded via a single patched DMA copy rather than command constants.
 % 包括 token ID、位置、序列长度与 KV 块索引在内的动态请求参数全部存放在经单次修补 DMA 拷贝上传的可重定位参数表而非命令常量中。
 Consequently, one cached program serves every request batch matching its physical geometry, and double buffered preparation stages Step $N{+}1$ while Step $N$ executes on the GPU (\S\ref{sec:impl}).
@@ -96,8 +96,10 @@ To match distinct tensor lifetimes without blind page fault thrashing, \sys{} ex
 % 为适配不同张量生命周期且避免盲目页故障抖动，\sys{} 向全局内存管理器暴露两条互补的硬件内存流水线（\S\ref{sec:impl}）。
 First, for append only KV tail blocks, \sys{} uses replayable page faults for zero-copy first touch placement: physical 2~MiB VRAM frames allocate lazily only when a Step writes into an unmapped KV tail extent (with active Steps backed by admission frame reserves or reclaimable idle prefix snapshots), followed by batched TLB invalidation and fault replay with no initialization DMA because attention masks strictly bound reads to written token positions across prefill, decode, and speculative steps.
 % 首先，针对追加写 KV 尾块，\sys{} 利用可重放页故障实现零拷贝首次触达放置：仅在 Step 写入未映射 KV 尾区间时才按需分配 2~MiB 物理显存帧（活跃 Step 由准入帧预留或可回收空闲前缀快照兜底），随后批量刷新 TLB 并重放故障，且因注意力掩码在预填充、解码与投机步中严格将读取限定在已写入 token 位置而无需初始化 DMA。
-Second, for hot and cold tiering across VRAM, host RAM, and NVMe, hardware GPU access counters provide fine-grained object heat telemetry; between Steps, policies use this telemetry to rank idle Instances for parking and to trigger asynchronous copy engine migration paired with atomic GPU page table remapping.
-% 其次，针对显存、主机内存与 NVMe 间的冷热分层，硬件 GPU 访问计数器提供细粒度对象热度遥测；在 Step 间隙，策略依据该遥测排序待停放空闲实例，并触发异步拷贝引擎迁移与原子 GPU 页表重映射。
+Second, for hot and cold tiering across VRAM, host RAM, and NVMe, hardware GPU access counters provide fine-grained object heat telemetry.
+% 其次，针对显存、主机内存与 NVMe 间的冷热分层，硬件 GPU 访问计数器提供细粒度对象热度遥测。
+Between Steps, policies use this telemetry to rank idle Instances for parking and to trigger asynchronous copy engine migration paired with atomic GPU page table remapping.
+% 在 Step 间隙，策略依据该遥测排序待停放空闲实例，并触发异步拷贝引擎迁移与原子 GPU 页表重映射。
 Uniting physical ownership with Model Object semantics eliminates cross layer staging copies and enables elastic cross model VRAM sharing (Goals 1 and 2).
 % 物理掌控与 Model Object 语义的统一消除了跨层暂存拷贝，并支持弹性跨模型显存共享（目标 1 与目标 2）。
 
@@ -113,15 +115,15 @@ Between Steps, the polling owner invokes pluggable Step Policies implemented as 
 % 在相邻 Step 之间，轮询主控核通过窄类型策略应用程序二进制接口（ABI）调用以无状态纯函数实现的可插拔 Step 策略。
 Each policy reads a read-only snapshot of global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact declarative decision tables across five planes.
 % 每项策略读取包含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出的全局硬件与负载只读遥测快照，并在五个决策平面输出紧凑声明式决策表。
-Specifically, residency tables select active, wake, and park Instance targets; admission tables order deadline driven requests and KV leases; step budget tables partition per Step prefill, decode, and MTP draft rows; tiering tables govern hot VRAM promotion and cold RAM retention; and priority tables assign compute and copy runlist levels.
+Specifically, residency tables select active, wake, and park Instance targets, admission tables order deadline driven requests and KV leases, step budget tables partition per Step prefill, decode, and MTP draft rows, tiering tables govern hot VRAM promotion and cold RAM retention, and priority tables assign compute and copy runlist levels.
 % 具体而言，驻留表选定活跃、唤醒与停放实例目标，准入表按截止期排序请求与 KV 租约，步预算表划分每步预填充、解码与 MTP 草稿行，分层表决定热显存提升与冷内存留存，优先级表指派计算与拷贝运行列表等级。
-Substrate mechanisms execute those tables mechanically, making policies lock free, offline testable, and hot swappable without touching kernel code.
-% 基座机制严格按表机械执行，使策略无锁、可离线测试且无需改动内核代码即可热替换。
+Substrate mechanisms execute those tables directly, making policies lock free, offline testable, and hot swappable without touching kernel code.
+% 基座机制直接按表执行，使策略无锁、可离线测试且无需改动内核代码即可热替换。
 
 Two tier scheduling coordinates global multi model contention and per Step execution through this single contract.
 % 两级调度通过这一统一契约同时协调全局多模型竞争与每步执行。
-Residency scheduling manages Model Instance placement and global VRAM reservations across models, holding pending wake placements cleanly while host RAM admission completes.
-% 驻留调度跨模型管理 Model Instance 放置与全局显存预留，并在主机内存准入完成期间干净保持待唤醒放置。
+Residency scheduling manages Model Instance placement and global VRAM reservations across models, holding pending wake placements while weights stage in host RAM.
+% 驻留调度跨模型管理 Model Instance 放置与全局显存预留，并在权重于主机内存暂存期间保持待唤醒放置。
 Step budget scheduling allocates per Step token row budgets across prefill chunks, decode tokens, and speculative drafts, ordering urgent request deadlines ahead of static phase preferences.
 % Step 预算调度在预填充块、解码 token 与投机草稿间分配每步 token 行预算，将紧急请求截止期排在静态阶段偏好之前。
 Because the Step engine, Relocatable Canonical Programs, and global memory manager remain architecture agnostic, dense transformers, hybrid recurrent attention models with speculative decoding, oversubscribed sparse MoE models with hybrid CPU and GPU expert execution, and training Jobs all run on the identical kernel substrate without custom kernel paths.
@@ -131,13 +133,13 @@ Because the Step engine, Relocatable Canonical Programs, and global memory manag
 % 安全性、隔离性与部署信任模型
 \label{sec:safety}
 
-Running serving logic and unmodified GPU operators in ring 0 targets a single trust domain per dedicated AI host (analogous to IX~\cite{belay2014ix}, Singularity~\cite{hunt2007singularity}, and Junction~\cite{fried2024junction}), where an operator deploys vetted Model Images and signed Step Policies.
-% 在 ring 0 内运行服务逻辑与未修改 GPU 算子面向每台专用 AI 主机上的单一信任域（类比 IX、Singularity 与 Junction），由运维方部署经审计的 Model Image 与签名 Step 策略。
-Unlike arbitrary programs, model serving executes a fixed compute graph over vetted GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} enforce Goal 4 through three explicit boundaries.
-% 与任意程序不同，模型服务在经审计的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界落实目标 4。
+Running serving logic and unmodified GPU operators in ring 0 targets a single trust domain per dedicated AI host (analogous to IX~\cite{belay2014ix}, Singularity~\cite{hunt2007singularity}, and Junction~\cite{fried2024junction}), where an operator deploys verified Model Images and signed Step Policies.
+% 在 ring 0 内运行服务逻辑与未修改 GPU 算子面向每台专用 AI 主机上的单一信任域（类比 IX、Singularity 与 Junction），由运维方部署经校验的 Model Image 与签名 Step 策略。
+Unlike arbitrary programs, model serving executes a fixed compute graph over verified GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} enforce Goal 4 through three explicit boundaries.
+% 与任意程序不同，模型服务在经校验的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界落实目标 4。
 
-First, load time verification checks Model Image structure, operator digests, relocation tables, and declared tensor extents over operator vetted GPU binaries and signed policy objects, fixing host control flow and host buffer bounds while memory safe Rust and a pointer free typed policy ABI eliminate host pointer bugs across serving interfaces.
-% 首先，加载期校验在运维方审计的 GPU 二进制与签名策略对象之上核验镜像结构、算子摘要、重定位表与声明张量边界，锁定主机控制流与主机缓冲范围，同时由内存安全 Rust 与无指针类型策略 ABI 消除服务接口中的主机指针缺陷。
+First, load time verification checks Model Image structure, operator digests, relocation tables, and declared tensor extents over verified GPU binaries and signed policy objects, fixing host control flow and host buffer bounds while memory safe Rust and a pointer free typed policy ABI eliminate host pointer bugs across serving interfaces.
+% 首先，加载期校验在经校验的 GPU 二进制与签名策略对象之上核验镜像结构、算子摘要、重定位表与声明张量边界，锁定主机控制流与主机缓冲范围，同时由内存安全 Rust 与无指针类型策略 ABI 消除服务接口中的主机指针缺陷。
 Second, direct GPU page table ownership enforces per Instance resource boundaries via disjoint GPU virtual address ranges, VRAM and host RAM ledger quotas, credit bounded queue submission, deterministic mapping teardown on park or release, and hardware fault trapping.
 % 其次，直接掌控 GPU 页表通过互不重叠的 GPU 虚拟地址区间、显存与主机内存账本配额、带信用限额的队列提交、停放或释放时的确定性页表拆除以及硬件故障捕获来执行每实例资源边界。
 Third, for mutually untrusted cloud tenants, \sys{} boots natively inside lightweight Kernel Virtual Machine (KVM) guests with Virtual Function I/O (VFIO) and input output memory management unit (IOMMU) passthrough, providing hardware isolated GPU and memory domains.

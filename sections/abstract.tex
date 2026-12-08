@@ -1,14 +1,14 @@
 \begin{abstract}
-Dedicated GPU servers run large model serving as their primary workload, demanding low latency execution alongside rapid loading, parking, and multiplexing of multi gigabyte models.
-% 专用 GPU 服务器以大模型服务为核心负载，要求同时兼顾低延迟执行与数十 GB 级模型的快速加载、停放与复用。
-However, running atop Linux and vendor GPU stacks adds latency and interrupts, consumes scarce GPU memory, stretches cold starts and switches to tens of seconds, and stalls multi model sharing beyond single GPU capacity.
-% 然而，在 Linux 与厂商 GPU 软件栈上运行会增加延迟与中断、消耗宝贵显存、将冷启动与切换拉长至数十秒并在超出单卡显存容量时阻碍多模型共享。
+Dedicated GPU hosts run large model serving as their primary workload, demanding low latency execution alongside rapid loading, parking, and multiplexing of multi gigabyte models.
+% 专用 GPU 主机以大模型服务为核心负载，要求同时兼顾低延迟执行与数十 GB 级模型的快速加载、停放与复用。
+However, running atop Linux and vendor GPU stacks adds latency and interrupts, consumes scarce GPU memory, delays cold starts and switches to tens of seconds, and stalls multi model sharing beyond single GPU capacity.
+% 然而，在 Linux 与厂商 GPU 软件栈上运行会增加延迟与中断、消耗宝贵显存、将冷启动与切换拖慢至数十秒并在超出单卡显存容量时阻碍多模型共享。
 These penalties arise because general purpose OS abstractions split model semantics in user space frameworks from hardware control in blind kernels and proprietary GPU runtimes, a boundary neither serving engines nor specialized CPU OSes cross.
 % 这些代价源于通用操作系统抽象将用户态框架中的模型语义与盲视内核及闭源 GPU 运行时中的硬件控制割裂，而现有服务引擎与特化 CPU 操作系统均未跨越这一边界。
 We present \sys{}, a standalone Rust OS that replaces processes and static graphs with first class model abstractions: model images, instances, typed memory objects, steps, and relocatable canonical programs.
 % 我们提出独立 Rust 操作系统 \sys{}，以模型镜像、实例、类型化内存对象、执行步与可重定位规范程序等一等模型抽象取代进程与静态图。
 Uniting workload semantics with direct GPU and I/O ownership inside a reusable ring 0 substrate turns relocatable programs into millisecond model context switches and simplifies scheduling and tiering into pluggable stateless policies.
 % 在可复用 ring 0 基座内统一负载语义与直接 GPU 及 I/O 控制权，可将可重定位程序转化为毫秒级模型上下文切换，并将调度与分层简化为可插拔无状态策略。
-Against Linux stacks and the same 27B image, \sys{} speeds up short requests 2.4$\times$ with zero interrupts, expands context 3.05$\times$, accelerates cold starts up to 71.7$\times$ and wakes 34.0$\times$, and raises oversubscribed six model SLO attainment 2.8--4.5$\times$.
-% 对比 Linux 服务栈与同款 27B 镜像，\sys{} 以零中断将短请求加速 2.4 倍、上下文扩展 3.05 倍、冷启动最高提速 71.7 倍、唤醒提速 34.0 倍，并将超显存六模型 SLO 达成率提升 2.8--4.5 倍。
+Against Linux stacks and the same 27B image, \sys{} speeds up short requests 2.4$\times$ and oversubscribed MoE decoding 1.75$\times$ with zero interrupts, expands context 3.05$\times$, accelerates cold starts up to 71.7$\times$ and park wake cycles 11.1$\times$, and raises oversubscribed six model attainment 2.8--4.5$\times$.
+% 对比 Linux 服务栈与同款 27B 镜像，\sys{} 以零中断将短请求加速 2.4 倍、超显存 MoE 解码加速 1.75 倍、上下文扩展 3.05 倍、冷启动最高提速 71.7 倍、停放唤醒往返提速 11.1 倍，并将超显存六模型达成率提升 2.8--4.5 倍。
 \end{abstract}

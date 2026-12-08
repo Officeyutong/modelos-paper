@@ -4,8 +4,8 @@
 
 \paragraph{Specialized OSes and dataplanes.}
 % 特化操作系统与数据平面。
-Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl}, and language safe kernels such as Singularity~\cite{hunt2007singularity}, Theseus~\cite{boos2020theseus}, and RedLeaf~\cite{narayanan2020redleaf} cut syscall overhead via ring 0 execution and verified or Rust isolated single address spaces, while Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Shenango~\cite{ousters2019shenango}, Caladan~\cite{fried2020caladan}, Demikernel~\cite{zhang2021demikernel}, and Junction~\cite{fried2024junction} poll I/O queues directly for microsecond RPCs.
-% Exokernel、unikernel 与 Singularity、Theseus、RedLeaf 等语言安全内核借助 ring 0 与单地址空间削减系统调用开销，Arrakis、IX、Shenango、Caladan、Demikernel 与 Junction 则通过轮询 I/O 队列加速微秒级 RPC。
+Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl}, and language safe kernels such as Singularity~\cite{hunt2007singularity}, Theseus~\cite{boos2020theseus}, and RedLeaf~\cite{narayanan2020redleaf} cut syscall overhead via ring 0 single address spaces, while Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Shenango~\cite{ousters2019shenango}, Caladan~\cite{fried2020caladan}, Demikernel~\cite{zhang2021demikernel}, and Junction~\cite{fried2024junction} poll I/O queues directly for microsecond RPCs.
+% Exokernel、unikernel 与 Singularity、Theseus、RedLeaf 等语言安全内核借助 ring 0 单地址空间削减系统调用开销，Arrakis、IX、Shenango、Caladan、Demikernel 与 Junction 则轮询 I/O 队列加速微秒级 RPC。
 \sys{} extends polled I/O and Rust single address space design to dedicated GPU hosts by owning GPU MMU page tables, copy engines, and multi GiB model lifecycles directly in ring 0 (Table~\ref{tab:related_compare}).
 % \sys{} 将轮询 I/O 与 Rust 单地址空间拓展至专用 GPU 主机，在 ring 0 直控 GPU MMU 页表、拷贝引擎与模型生命周期（表~\ref{tab:related_compare}）。
 
@@ -13,12 +13,12 @@ Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernel
 % GPU 操作系统层、驱动钩子与 GPU 内存系统。
 PTask~\cite{rossbach2011ptask}, GPUfs~\cite{silberstein2013gpufs}, GPUnet~\cite{kim2014gpunet}, LAKE~\cite{fingler2023lake}, Paella~\cite{ng2023paella}, LithOS~\cite{coppock2025lithos}, and XSched~\cite{shen2025xsched} add OS managed GPU graphs, I/O, kernel offloading, and preemptive scheduling, while \texttt{gpu\_ext}~\cite{zheng2025gpuext} attaches extended Berkeley Packet Filter (eBPF) hooks inside Linux's open GPU driver for programmable scheduling and UVM policies.
 % PTask、GPUfs、GPUnet、LAKE、Paella、LithOS 与 XSched 引入 OS 托管 GPU 图、I/O、内核卸载与抢占调度，\texttt{gpu\_ext} 则在 Linux 开源 GPU 驱动内挂载 eBPF 钩子实现可编程调度与 UVM 策略。
-GMLake~\cite{guo2024gmlake}, vAttention~\cite{prabhu2025vattention}, MoonBright~\cite{zhang2026moonbright}, PhoenixOS~\cite{wei2025phoenixos}, and GPUReplay~\cite{park2022gpureplay} target virtual memory KV allocation, concurrent checkpointing, or client command replay, yet remain layered over Linux processes, POSIX virtual memory, or libcuda rather than replacing them with model native OS abstractions.
-% GMLake、vAttention、MoonBright、PhoenixOS 与 GPUReplay 改进了虚拟内存 KV 分配、并发检查点或客户端命令重放，但仍叠加在 Linux 进程、POSIX 虚拟内存或 libcuda 之上，而非以模型原生 OS 抽象取代它们。
+GMLake~\cite{guo2024gmlake}, vAttention~\cite{prabhu2025vattention}, MoonBright~\cite{zhang2026moonbright}, PhoenixOS~\cite{wei2025phoenixos}, and GPUReplay~\cite{park2022gpureplay} target virtual memory KV allocation, concurrent checkpointing, or command replay, yet remain layered over Linux processes or libcuda.
+% GMLake、vAttention、MoonBright、PhoenixOS 与 GPUReplay 改进了虚拟内存 KV 分配、并发检查点或命令重放，但仍叠加在 Linux 进程或 libcuda 之上。
 
 \paragraph{LLM serving and programmable engines.}
 % 大模型服务与可编程引擎。
 Clockwork~\cite{gujarati2020clockwork}, Orca~\cite{yu2022orca}, vLLM~\cite{kwon2023vllm}, Sarathi-Serve~\cite{agrawal2024sarathi}, DistServe~\cite{zhong2024distserve}, SGLang~\cite{zheng2024sglang}, and Llumnix~\cite{sun2024llumnix} pioneered predictable multi model serving, continuous batching, paged KV, chunked prefill, disaggregation, prefix caching, and live migration in user space, while ServerlessLLM~\cite{fu2024serverlessllm}, BlitzScale~\cite{zhang2025blitzscale}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2025} accelerate loading, autoscaling, KV sharing, and MoE offloading above Linux and CUDA.
 % Clockwork、Orca、vLLM、Sarathi-Serve、DistServe、SGLang 与 Llumnix 在用户态奠定了多模型预测、连续批处理、分页 KV、分块预填充、分离部署、前缀缓存与实时迁移，ServerlessLLM、BlitzScale、kvcached、Aegaeon 与 Strata 进一步优化了加载、扩展、KV 共享与 MoE 卸载。
-Symphony~\cite{gim2025symphony}, Pie~\cite{gim2025pie}, and Mirage Persistent Kernel (MPK)~\cite{cheng2026mpk} add WebAssembly serving loops or persistent GPU megakernels on Linux, while \sys{} supplies the complementary model native OS substrate underneath, executing unmodified operators over global physical memory, Relocatable Canonical Programs, and stateless Step Policies.
-% Symphony、Pie 与 Mirage Persistent Kernel（MPK）在 Linux 上引入 WebAssembly 服务循环或 GPU 驻留巨型算子，而 \sys{} 补齐其底层的模型原生操作系统基座，在全局物理内存、可重定位规范程序与无状态 Step 策略上直接执行未修改算子。
+Symphony~\cite{gim2025symphony}, Pie~\cite{gim2025pie}, and Mirage Persistent Kernel (MPK)~\cite{cheng2026mpk} add WebAssembly serving loops or persistent GPU megakernels on Linux, while \sys{} provides the complementary model native OS substrate running unmodified operators beneath stateless Step Policies.
+% Symphony、Pie 与 Mirage Persistent Kernel（MPK）在 Linux 上引入 WebAssembly 服务循环或 GPU 驻留巨型算子，而 \sys{} 提供互补的底层模型原生操作系统基座，在无状态 Step 策略之下直接运行未修改算子。

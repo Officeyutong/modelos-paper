@@ -2,25 +2,19 @@
 % 系统评估
 \label{sec:eval}
 
-We evaluate our four design goals (\S\ref{sec:design}) across four questions:
-% 我们围绕四个问题评估四项设计目标（\S\ref{sec:design}）：
-(1)~RQ1, cold start, park, and wake speed versus Linux and CRIU stacks,
-% （1）RQ1，相对 Linux 与 CRIU 栈的冷启动、停放与唤醒速度，
-(2)~RQ2, global multi model serving under bursts and beyond one 32~GiB GPU,
-% （2）RQ2，单张 32~GiB GPU 上多模型突发与超显存墙的全局多模型服务，
-(3)~RQ3, kernel GPU mechanism, colocation, and Step Policy gains, and
-% （3）RQ3，内核 GPU 机制、混部与 Step 策略收益，以及
-(4)~RQ4, single model efficiency, same Image Linux attribution, and runtime footprint.
-% （4）RQ4，单模型效率、同镜像 Linux 驱动归因与运行时足迹。
+We evaluate our four design goals (\S\ref{sec:design}) across four questions: (1)~RQ1 cold start and park/wake speed, (2)~RQ2 multi model bursts and oversubscribed sharing beyond 32~GiB, (3)~RQ3 kernel GPU mechanisms, colocation, and Step Policies, and (4)~RQ4 single model and MoE efficiency, same Image Linux attribution, and footprint.
+% 我们围绕四项设计目标（\S\ref{sec:design}）评估四个问题：（1）RQ1 冷启动与停放唤醒速度，（2）RQ2 多模型突发与超 32~GiB 显存共享，（3）RQ3 内核 GPU 机制、混部与 Step 策略，以及（4）RQ4 单模型与 MoE 效率、同镜像 Linux 驱动归因及足迹。
 
 \paragraph{Experimental setup and correctness.}
 % 实验设置与正确性校验。
-All runs use x86-64 hosts (24 core Intel Core Ultra 9 285K, 64~GiB lab or 128~GiB primary RAM, Crucial T710 2~TB PCIe Gen5 NVMe SSD, 32~GiB NVIDIA GeForce RTX~5090) over KVM VFIO passthrough (Quick Emulator (QEMU) 10.0.13, Linux 7.3, CUDA 13.0) in an identical 32~GiB virtual machine (VM) pinned to four CPU cores.
-% 所有实验均在 x86-64 主机（24 核 Intel Core Ultra 9 285K、64~GiB lab 或 128~GiB 主测内存、Crucial T710 2~TB PCIe Gen5 NVMe SSD、32~GiB RTX~5090）上经 KVM VFIO 直通（QEMU 10.0.13、Linux 7.3、CUDA 13.0）运行于绑定四核的相同 32~GiB 客户机虚拟机（VM）中。
-We test matched precision Qwen3.5-27B (NVFP4 with MTP), bfloat16 (BF16) Qwen3-0.6B, Qwen3-8B, and Qwen3Guard, and GLM-4.7-Flash (\texttt{IQ3\_S}, lifecycle timing) across cold starts, park/wake and tool pauses, 6M traces (180~s bursty, 600~s overload), 178 request bursts, 64 to 1,024 input token end-to-end (E2E) requests, batch 16/128, 20K agents, and colocation against vLLM 0.30/0.32~\cite{kwon2023vllm}, SGLang 0.5.23~\cite{zheng2024sglang}, Strata 0.1.45~\cite{strata2025}, llama.cpp~\cite{llamacpp}, CRIU 4.2.1~\cite{criu}, kvcached (Prism)~\cite{kvcached}, ServerlessLLM (SLLM)~\cite{fu2024serverlessllm}, LithOS~\cite{coppock2025lithos}, XSched~\cite{shen2025xsched}, fixed placement \sys{}, and a four mode same Image Linux adapter via one compiled HTTP/SSE client.
-% 我们在一致精度下评估 Qwen3.5-27B（NVFP4 含 MTP）、bfloat16（BF16）Qwen3-0.6B、Qwen3-8B 与 Qwen3Guard 及 GLM-4.7-Flash（\texttt{IQ3\_S}，生命周期计时），覆盖冷启动、停放/唤醒与工具停顿、6M 轨迹（180~s 突发、600~s 过载）、178 笔突发、64 至 1,024 输入 token 端到端（E2E）请求、16/128 批、20K 智能体与混部，由同一编译型 HTTP/SSE 客户端对照 vLLM 0.30/0.32、SGLang 0.5.23、Strata 0.1.45、llama.cpp、CRIU 4.2.1、kvcached（Prism）、ServerlessLLM（SLLM）、LithOS、XSched、固定放置 \sys{} 与四模式同镜像 Linux 适配层。
-Every run passes correctness verification across 1,093 Rust unit tests (covering page tables, relocation, KV eviction, and Gated DeltaNet (GDN) state), 0.0 token mismatch on cold starts, byte identical token IDs on the 48K same Image sample, and verified coherent text and code outputs on multi model and 20K traces.
-% 所有实验均经正确性核验，涵盖 1,093 项 Rust 单元测试（覆盖页表、重定位、KV 回收与门控 DeltaNet（GDN）状态）、冷启动 0.0 token 失配、48K 同镜像样本逐字节 token ID 一致以及多模型与 20K 轨迹的可读文本与代码校验。
+All runs use x86-64 hosts (24 core Intel Core Ultra 9 285K, 64~GiB lab or 128~GiB primary RAM, Crucial T710 2~TB PCIe Gen5 NVMe SSD, 32~GiB NVIDIA GeForce RTX~5090) over KVM VFIO passthrough (QEMU 10.0.13, Linux 7.3, CUDA 13.0) in an identical 32~GiB virtual machine (VM) with four dedicated CPU cores.
+% 所有实验均在 x86-64 主机（24 核 Intel Core Ultra 9 285K、64~GiB lab 或 128~GiB 主测内存、Crucial T710 2~TB PCIe Gen5 NVMe SSD、32~GiB RTX~5090）上经 KVM VFIO 直通（QEMU 10.0.13、Linux 7.3、CUDA 13.0）运行于配四核专用 CPU 的相同 32~GiB 客户机虚拟机（VM）中。
+We evaluate Qwen3.5-27B (NVFP4 with MTP), bfloat16 (BF16) Qwen3-0.6B, Qwen3-8B, and Qwen3Guard, and oversubscribed 512 expert Qwen3.8-Flash (\texttt{IQ3\_S}, 83.6~GB) across cold starts, park/wake, tool pauses, 6M traces (180~s bursty, 600~s overload), 178 request bursts, MoE tiering, 64 to 1,024 token end-to-end (E2E) requests, batch 16/128, 20K agents, and colocation.
+% 我们在一致精度下评估 Qwen3.5-27B（NVFP4 含 MTP）、bfloat16（BF16）Qwen3-0.6B、Qwen3-8B 与 Qwen3Guard 及超显存 512 专家 Qwen3.8-Flash（\texttt{IQ3\_S}，83.6~GB），覆盖冷启动、停放/唤醒、工具停顿、6M 轨迹（180~s 突发、600~s 过载）、178 笔突发、MoE 分层、64 至 1,024 token 端到端（E2E）请求、16/128 批、20K 智能体与混部。
+One compiled HTTP/SSE client drives \sys{} alongside vLLM 0.30/0.32~\cite{kwon2023vllm}, SGLang 0.5.23~\cite{zheng2024sglang}, Strata 0.1.45~\cite{strata2025}, llama.cpp~\cite{llamacpp}, CRIU 4.2.1~\cite{criu}, kvcached (Prism)~\cite{kvcached}, ServerlessLLM (SLLM)~\cite{fu2024serverlessllm}, LithOS~\cite{coppock2025lithos}, XSched~\cite{shen2025xsched}, fixed placement \sys{}, and a four mode same Image Linux adapter.
+% 同一编译型 HTTP/SSE 客户端驱动 \sys{} 对照 vLLM 0.30/0.32、SGLang 0.5.23、Strata 0.1.45、llama.cpp、CRIU 4.2.1、kvcached（Prism）、ServerlessLLM（SLLM）、LithOS、XSched、固定放置 \sys{} 与四模式同镜像 Linux 适配层。
+Correctness checks cover 1,093 Rust unit tests (page tables, relocation, KV eviction, Gated DeltaNet (GDN) state), 0.0 token mismatch on cold starts, identical output token IDs on the 48K same Image run, and coherent text/code verification across multi model and 20K traces.
+% 正确性核验涵盖 1,093 项 Rust 单元测试（页表、重定位、KV 回收与门控 DeltaNet（GDN）状态）、冷启动 0.0 token 失配、48K 同镜像运行输出 token ID 完全一致以及多模型与 20K 轨迹的可读文本与代码校验。
 
 \subsection{Model Context Switches and Cold Start}
 % 模型上下文切换与冷启动
@@ -36,8 +30,8 @@ Every run passes correctness verification across 1,093 Rust unit tests (covering
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq1_switch.pdf}
-\caption{0.6B companion disk activation beside Flash (vs CRIU and vLLM Sleep), 27B park/wake, and Flash park/wake (log scale).}
-% 对数坐标下 0.6B 与 Flash 共存盘激活（对比 CRIU 与 vLLM Sleep）、27B 停放/唤醒与 Flash 停放/唤醒延迟。
+\caption{0.6B disk activation beside a resident Flash instance (vs CRIU and vLLM Sleep), 27B park/wake, and Flash park/wake (log scale).}
+% 对数坐标下 0.6B 与常驻 Flash 共存盘激活（对比 CRIU 与 vLLM Sleep）、27B 停放/唤醒与 Flash 停放/唤醒延迟。
 \label{fig:rq1_switch}
 \end{figure}
 
@@ -49,8 +43,8 @@ On Qwen3-0.6B ($n{=}5$ per system, 0.0 token mismatch on Linux baselines), \sys{
 % 在 Qwen3-0.6B（各系统 $n{=}5$，Linux 基线 0.0 token 失配）上，\sys{} 在配对基线轮次从虚拟机启动至首词耗时 7.00~s、内核恢复耗时 3.33~s（后续七批五次复测为 7.48--7.85~s 与 3.73--3.89~s），较标准磁盘 CRIU 4.2.1（28.54~s 总计、24.47~s 恢复）快 4.08 倍与 7.35 倍，较 NVMe 优化 CRIU（25.01 / 13.30~s）快 3.57 倍与 3.99 倍，较内存 \texttt{memfd} 预分配极限 CRIU（22.36 / 19.04~s）仍快 3.19 倍与 5.72 倍，较 SGLang（58.67 / 54.62~s）快 8.38 倍与 16.4 倍，较原生 SLLM（72.87 / 69.35~s）快 10.4 倍。
 Because VM and GPU firmware bring up dominate baseline startup, scaling 45$\times$ to Qwen3.5-27B adds only 2.46~s total (9.46~s total, 5.81~s resume across twelve repeats), beating llama.cpp (36.24~s / 31.45~s) by 3.83$\times$ and vLLM (678.48~s / 674.47~s, where startup spends 38.48~s on weights plus 335 CUDA graphs, \S\ref{sec:motivation}) by 71.7$\times$.
 % 由于一次性虚拟机与 GPU 固件拉起占主导，模型放大 45 倍至 Qwen3.5-27B 总启动仅增 2.46~s（十二批复测总计 9.46~s、恢复 5.81~s），较 llama.cpp（36.24 / 31.45~s）快 3.83 倍、较 vLLM（678.48 / 674.47~s，仅权重与 335 张 CUDA 图即耗 38.48~s，\S\ref{sec:motivation}）快 71.7 倍。
-GLM-4.7-Flash cold starts in 20.24~s total (16.51~s resume), 1.57$\times$ faster than Strata (31.82~s first token, 31.08~s ready) and 2.51$\times$ faster than llama.cpp (50.71~s / 46.65~s).
-% GLM-4.7-Flash 冷启动总计 20.24~s（恢复 16.51~s），较 Strata（31.82~s 首词、31.08~s 就绪）快 1.57 倍、较 llama.cpp（50.71 / 46.65~s）快 2.51 倍。
+Qwen3.8-Flash cold starts in 20.24~s total (16.51~s resume), 1.57$\times$ faster than Strata (31.82~s first token, 31.08~s ready) and 2.51$\times$ faster than llama.cpp (50.71~s / 46.65~s).
+% Qwen3.8-Flash 冷启动总计 20.24~s（恢复 16.51~s），较 Strata（31.82~s 首词、31.08~s 就绪）快 1.57 倍、较 llama.cpp（50.71 / 46.65~s）快 2.51 倍。
 
 Retaining Relocatable Canonical Programs across park and wake turns model switching into millisecond transitions (Figure~\ref{fig:rq1_switch}).
 % 如图~\ref{fig:rq1_switch} 所示，跨停放与唤醒保留可重定位规范程序可将模型切换转化为毫秒级操作。
@@ -58,15 +52,17 @@ For cold NVMe activation of 0.6B beside a resident Flash instance ($n{=}5$), \sy
 % 在 0.6B 与常驻 Flash 共存时的冷盘激活中（$n{=}5$），\sys{} 耗时 731--750~ms 就绪（单独 284.0~ms），较 CRIU 4.2.1（11.23~s）快 15.0--15.4 倍、较 vLLM Sleep Level 1（1.50~s）快 2.0 倍、较 Sleep Level 2（2.62~s）快 3.5 倍、较全新 SGLang（49.59~s）快 66 倍。
 Across seven warm 0.6B cycles, \sys{} parks in 63.1--67.8~ms (46$\times$ faster than SLLM at 3.02~s) and wakes in 45.5--45.6~ms.
 % 在 0.6B 七轮热切换中，\sys{} 停放 63.1--67.8~ms（较 SLLM 的 3.02~s 快 46 倍）、唤醒 45.5--45.6~ms。
-On 27B, parking takes 59.6~ms (0.0~ms fence stall, 20.1~ms page table teardown, 10.1$\times$ faster than Sleep Level 2 at 602~ms) and 65.9~ms on the Sleep Level 1 paired run (156.7$\times$ faster than 10.3~s), while waking from host RAM takes 735~ms ready and 1.02~s first token versus 1.39~s / 1.95~s in Sleep Level 1 (12.27 vs 1.11~s measured round trip, 11.1$\times$) and 24.96~s / 25.36~s in Sleep Level 2 (34.0$\times$ / 24.8$\times$).
-% 在 27B 上，停放耗时 59.6~ms（0.0~ms 栅栏等待、20.1~ms 页表拆除，较 Sleep Level 2 的 602~ms 快 10.1 倍），Sleep Level 1 对照轮为 65.9~ms（较 10.3~s 快 156.7 倍）；从主机内存唤醒耗时 735~ms 就绪与 1.02~s 首词，优于 Sleep Level 1 的 1.39 / 1.95~s（实测往返 12.27 对 1.11~s，11.1 倍）及 Sleep Level 2 的 24.96 / 25.36~s（34.0 / 24.8 倍）。
+On 27B, keeping weights mirrored in host RAM lets \sys{} park in 65.9~ms (156.7$\times$ faster than same tier vLLM Sleep Level 1 at 10.3~s) and wake in 735~ms ready / 1.02~s first token vs 1.39~s / 1.95~s in Sleep Level 1 (1.89$\times$ wake, 12.27 vs 1.11~s measured round trip, 11.1$\times$).
+% 在 27B 上，在主机内存保持权重镜像使 \sys{} 停放仅需 65.9~ms（较同层 vLLM Sleep Level 1 的 10.3~s 快 156.7 倍），唤醒耗时 735~ms 就绪与 1.02~s 首词（Sleep Level 1 为 1.39 / 1.95~s，唤醒快 1.89 倍、实测往返 12.27 对 1.11~s 快 11.1 倍）。
+Against vLLM Sleep Level 2 (602~ms park, 24.96~s ready / 25.36~s first token after discarding host weights), \sys{} parks in 59.6~ms (0.0~ms fence stall, 20.1~ms page table teardown, 10.1$\times$ faster), resumes even from cold NVMe 4.37$\times$ faster (5.81~s), and wakes from host RAM 34.0$\times$ faster to ready (24.8$\times$ to first token).
+% 对比丢弃主机权重的 vLLM Sleep Level 2（停放 602~ms、唤醒 24.96~s 就绪 / 25.36~s 首词），\sys{} 停放耗时 59.6~ms（0.0~ms 栅栏等待、20.1~ms 页表拆除，快 10.1 倍），即便从冷 NVMe 恢复也快 4.37 倍（5.81~s），从主机内存唤醒就绪快 34.0 倍（首词快 24.8 倍）。
 On Flash, lifecycle park and host RAM wake complete in 54~ms and 104~ms (102.2~ms kernel work overlapped with 7.2~ms copy), where CRIU and Strata lack subsecond park/wake hooks.
 % 在 Flash 上，生命周期停放与主机内存唤醒仅需 54~ms 与 104~ms（102.2~ms 内核与 7.2~ms 拷贝重叠），而 CRIU 与 Strata 缺乏亚秒级停放/唤醒原语。
 
-To test reclaiming Figure~\ref{fig:motivation}(b)'s 95.4\% idle agent KV time on multi turn \texttt{SWE-smith} sessions (5K to 9K tokens, 8~s pause, Table~\ref{tab:rq3_summary}), parking 27B takes 68.4--68.5~ms host wall (1.44~ms incremental tail and GDN state copy over host mirrored prefix blocks plus 19.2~ms page table teardown) and frees 27.34~GiB VRAM (0.19~GiB held) while retaining 422.4~MB (7,709 tokens) of prefix state in host RAM.
-% 为检验回收图~\ref{fig:motivation}(b) 中 95.4\% 空闲智能体 KV 时间的效果，在多轮 \texttt{SWE-smith} 会话（5K 至 9K token、8~s 停顿，表~\ref{tab:rq3_summary}）上，停放 27B 耗时 68.4--68.5~ms（基于主机镜像前缀块的 1.44~ms 增量尾块与 GDN 状态拷贝加 19.2~ms 页表拆除）并释放 27.34~GiB 显存（仅占 0.19~GiB），同时在主机内存保留 422.4~MB（7,709 token）前缀状态。
-Waking takes 997.5--1,089.7~ms (646.4--700.6~ms DMA at 30--33~GB/s): prewoken near the end of the 8~s pause, turn 2 TTFT is 320.2--480.0~ms (matching resident 514.0--563.5~ms and 1.9--4.0$\times$ faster than 917.6--1,282.4~ms recompute), whereas an unpredicted wake incurs the $\sim$1.0~s reload window after freeing 27.34~GiB across the pause, confirming RQ1 and Goal 2.
-% 唤醒耗时 997.5--1,089.7~ms（30--33~GB/s DMA 占 646.4--700.6~ms）：在 8~s 停顿末段预唤醒时二轮 TTFT 为 320.2--480.0~ms（媲美常驻 514.0--563.5~ms 且较 917.6--1,282.4~ms 重算快 1.9--4.0 倍），未预测唤醒则承担约 1.0~s 重载窗口并在停顿期释放 27.34~GiB，印证 RQ1 与目标 2。
+To reclaim Figure~\ref{fig:motivation}(b)'s 95.4\% idle agent KV time on multi turn \texttt{SWE-smith} coding sessions (5K to 9K tokens, 8~s pause, Table~\ref{tab:rq3_summary}), \sys{} parks 27B in 68.4--68.5~ms host wall clock time (1.44~ms incremental tail and GDN copy over host mirrored prefix blocks plus 19.2~ms page table teardown), freeing 27.34~GiB VRAM (0.19~GiB held) while retaining 422.4~MB (7,709 tokens) in host RAM.
+% 为回收图~\ref{fig:motivation}(b) 中 95.4\% 的空闲智能体 KV 时间，在 \texttt{SWE-smith} 多轮编码会话（5K 至 9K token、8~s 停顿，表~\ref{tab:rq3_summary}）上，\sys{} 在 68.4--68.5~ms 主机挂钟时间内停放 27B（基于主机镜像前缀块的 1.44~ms 增量尾块与 GDN 拷贝加 19.2~ms 页表拆除），释放 27.34~GiB 显存（仅占 0.19~GiB）并在主机内存保留 422.4~MB（7,709 token）。
+Waking takes 997.5--1,089.7~ms (646.4--700.6~ms DMA at 30--33~GB/s): waking ahead of turn 2 yields 320.2--480.0~ms TTFT (matching resident 514.0--563.5~ms and 1.9--4.0$\times$ faster than 917.6--1,282.4~ms recompute), while an unpredicted wake adds the $\sim$1.0~s reload window after freeing 27.34~GiB across the pause.
+% 唤醒耗时 997.5--1,089.7~ms（30--33~GB/s DMA 占 646.4--700.6~ms）：提前唤醒二轮将 TTFT 压至 320.2--480.0~ms（媲美常驻 514.0--563.5~ms 且较 917.6--1,282.4~ms 重算快 1.9--4.0 倍），未预测唤醒则在停顿期释放 27.34~GiB 后承担约 1.0~s 重载窗口。
 
 \subsection{Global Multi Model Serving}
 % 全局多模型服务
@@ -82,10 +78,10 @@ Waking takes 997.5--1,089.7~ms (646.4--700.6~ms DMA at 30--33~GB/s): prewoken ne
 \begin{table*}[t]
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{0.88}
+\renewcommand{\arraystretch}{0.86}
 \setlength{\tabcolsep}{3.0pt}
-\caption{Multi model serving on one 32~GiB RTX~5090 across oversubscribed 6M traces (34.9~GiB / 37.5~GB $>$ 32~GiB: 180~s bursty and 600~s continuous overload) and 178 request bursts (server SLO: 2~s TTFT / 100~ms TPOT, interactive SLO: 500~ms / 30~ms, all submitted requests in denominator, completed request TTFT p50, out of memory (OOM) marked).}
-% 单张 32~GiB RTX~5090 上超显存 6M 轨迹（34.9~GiB / 37.5~GB $>$ 32~GiB：180~s 分时突发与 600~s 持续过载）与 178 笔突发的多模型服务对比（服务器 SLO 为 2~s TTFT / 100~ms TPOT，交互 SLO 为 500~ms / 30~ms，分母含全部提交请求，中位 TTFT 为完成请求统计，标明显存溢出（OOM））。
+\caption{Multi model serving on one 32~GiB RTX~5090 across oversubscribed 6M traces (34.9~GiB / 37.5~GB $>$ 32~GiB: 180~s bursty and 600~s continuous overload) and 178 request bursts (server SLO: 2~s TTFT / 100~ms TPOT, interactive SLO: 500~ms / 30~ms, all submitted requests in both SLO denominator and TTFT p50 with timeouts counted at 120~s, out of memory (OOM) marked).}
+% 单张 32~GiB RTX~5090 上超显存 6M 轨迹（34.9~GiB / 37.5~GB $>$ 32~GiB：180~s 分时突发与 600~s 持续过载）与 178 笔突发的多模型服务对比（服务器 SLO 为 2~s TTFT / 100~ms TPOT，交互 SLO 为 500~ms / 30~ms，SLO 分母与 TTFT p50 均包含全部提交请求并将超时计为 120~s，标明显存溢出（OOM））。
 \label{tab:rq2_matrix}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrrrrrrl@{}}
@@ -108,15 +104,17 @@ Workload (Weights) & System & Req ($N$) & Done & Srv SLO\% & Int SLO\% & Per Mod
 
 To answer RQ2 where global OS coordination governs multi model sharing, Table~\ref{tab:rq2_matrix} and Figure~\ref{fig:rq2_slo} evaluate oversubscribed six model traces beyond 32~GiB (6M: four 0.6B plus Qwen3-8B and Qwen3Guard 8B, 34.9~GiB / 37.5~GB total weights, 120~s timeout) under both bursty arrivals and continuous overload, alongside 178 request bursts on one 32~GiB GPU.
 % 为在需要全局操作系统协调的多模型工况下回答 RQ2，表~\ref{tab:rq2_matrix} 与图~\ref{fig:rq2_slo} 在单张 32~GiB GPU 上评估越过 32~GiB 的六模型超显存轨迹（6M：四个 0.6B 加 Qwen3-8B 与 Qwen3Guard-8B 共 34.9~GiB / 37.5~GB 权重、120~s 超时）的突发与持续过载两种工况及 178 笔突发。
-All submitted requests enter the denominator for server SLO (2~s TTFT, 100~ms TPOT, MLPerf Llama 3.1 8B tier~\cite{reddi2020mlperf}) and interactive SLO (500~ms / 30~ms), counting timeouts as misses while reporting completed request TTFT p50.
-% 全部提交请求计入服务器 SLO（2~s TTFT、100~ms TPOT，MLPerf Llama 3.1 8B 档）与交互 SLO（500~ms / 30~ms）分母，超时计为未达标，中位 TTFT 按完成请求统计。
+All submitted requests enter both the SLO denominators (server: 2~s TTFT / 100~ms TPOT, MLPerf Llama 3.1 8B tier~\cite{reddi2020mlperf}; interactive: 500~ms / 30~ms) and the reported median TTFT, counting every timeout at 120~s so survivor bias cannot inflate latency ratios.
+% 全部提交请求同时计入 SLO 分母（服务器：2~s TTFT / 100~ms TPOT，MLPerf Llama 3.1 8B 档；交互：500~ms / 30~ms）与中位 TTFT，每笔超时均按 120~s 计入以杜绝幸存者偏差。
 
 Across both 6M traces (34.9~GiB $>$ 32~GiB), static resident baselines OOM: kvcached fails on model 6 (125.2~MiB free after four 0.6B at 2.84--2.85~GiB each and 8B at 17.98~GiB), and vLLM Sleep Level 1 exhausts both 32~GiB VRAM and 32~GiB guest RAM, whereas \sys{} pages cold Model Objects from NVMe.
 % 在两种 6M 轨迹（34.9~GiB $>$ 32~GiB）上，静态常驻基线均 OOM：kvcached 于第 6 模型失败（四个 0.6B 各占 2.84--2.85~GiB、8B 占 17.98~GiB 后余 125.2~MiB），vLLM Sleep Level 1 同时耗尽 32~GiB 显存与客户机内存，而 \sys{} 从 NVMe 按需调页冷 Model Object。
 Under phase bursty oversubscription matching Figure~\ref{fig:motivation}(b) (180~s, $N{=}300$: four 0.6B continuously at 60 requests each while both 8B alternate 20~s bursts of 10 requests with 10~s gaps), \sys{} completes 300/300 (100\% across all six models) at 83.7\% server SLO, 77.3\% interactive SLO, 71.0~ms TTFT, and 15.0~ms TPOT: both 8B complete 30/30 at 70.0\% server SLO (88.3 and 118.6~ms TTFT) alongside 81.7--90.0\% (52.1--78.7~ms) on all four 0.6B models.
 % 在契合图~\ref{fig:motivation}(b) 的分时突发超显存工况（180~s、$N{=}300$：四个 0.6B 持续各 60 笔，两个 8B 以 10~s 间隔交替 20~s、每轮 10 笔突发）下，\sys{} 完成 300/300（六模型全 100\%），达 83.7\% 服务器 SLO、77.3\% 交互 SLO、71.0~ms TTFT 与 15.0~ms TPOT：两个 8B 均完成 30/30 且达 70.0\% 服务器 SLO（88.3 与 118.6~ms TTFT），四个 0.6B 达 81.7--90.0\%（52.1--78.7~ms）。
-Under continuous 600~s overload ($N{=}1{,}800$, 3.0~req/s across all six models simultaneously, where both 8B total 30.5~GiB and collide every second), vLLM Sleep Level 2 needs 18~min init and collapses all six models to 17.3--37.7\% server SLO (23.9\% aggregate, 13.7\% interactive, 18.5~s TTFT), while \sys{} VRAM lending isolates all four 0.6B at 99.3--100\% server SLO (1,196/1,200) and lends headroom for 150 8B completions (142 and 8 vs 0/600 fixed, +15.1\% done, 66.9\% / 61.3\% SLO or 2.8--4.5$\times$ Sleep Level 2, 158.4~ms completed-request TTFT).
-% 在 600~s 持续过载（$N{=}1{,}800$、六模型同时 3.0~req/s，两个 8B 权重达 30.5~GiB 且每秒撞车）下，vLLM Sleep Level 2 初始化 18 分钟后将六模型拖垮至 17.3--37.7\% 服务器 SLO（汇总 23.9\%、交互 13.7\%、18.5~s TTFT），而 \sys{} 显存借用保住全部四个 0.6B 达 99.3--100\%（1,196/1,200）并借出余量完成 150 笔 8B（142 与 8 对固定 0/600，总完成 +15.1\%、66.9\% / 61.3\% SLO 达 Sleep Level 2 的 2.8--4.5 倍、已完成请求中位 TTFT 158.4~ms）。
+Under continuous 600~s overload ($N{=}1{,}800$, 3.0~req/s across all six models simultaneously, where both 8B total 30.5~GiB and collide every second), vLLM Sleep Level 2 needs 18~min init and collapses all six models to 17.3--37.7\% server SLO (23.9\% aggregate, 13.7\% interactive, 18.5~s median TTFT: 21.1~s on 0.6B and 12.5~s on 8B).
+% 在 600~s 持续过载（$N{=}1{,}800$、六模型同时 3.0~req/s，两个 8B 权重达 30.5~GiB 且每秒撞车）下，vLLM Sleep Level 2 初始化 18 分钟后将六模型拖垮至 17.3--37.7\% 服务器 SLO（汇总 23.9\%、交互 13.7\%、中位 TTFT 18.5~s，其中 0.6B 为 21.1~s、8B 为 12.5~s）。
+Static fixed placement in \sys{} protects the four 0.6B models (95--97\% server SLO) but leaves no room for either 8B model (0/600), whereas VRAM lending isolates all four 0.6B at 99.3--100\% server SLO (135.1~ms median TTFT) and lends headroom for 150 8B completions (+15.1\% done, 66.9\% / 61.3\% SLO or 2.8--4.5$\times$ Sleep Level 2, and 158.4~ms all submitted median TTFT including all 454 timeouts at 120~s, 117$\times$ lower than Sleep Level 2).
+% \sys{} 静态固定放置虽保住四个 0.6B（95--97\% 服务器 SLO）但令两 8B 零完成（0/600），而显存借用保住全部四个 0.6B 达 99.3--100\%（中位 TTFT 135.1~ms）并借出余量完成 150 笔 8B（总完成 +15.1\%、66.9\% / 61.3\% SLO 达 Sleep Level 2 的 2.8--4.5 倍，计入全部 454 笔 120~s 超时后的全提交中位 TTFT 仍仅 158.4~ms，低 117 倍）。
 
 On 178 request bursts, \sys{} serves four 0.6B instances (\texttt{qwen4}) with 178/178 done and 100\% server SLO (99.4--100\% interactive) at 3.5--3.7~ms active TTFT (54.7~ms parked), 3.6--3.9$\times$ below four process vLLM (13.5~ms, holding 26.0~GiB VRAM, 20.7~GiB RAM, and 416 threads at 0.2 utilization per process, and failing parked readiness), and completes 178/178 at 100\% SLO across four mixed 0.6B+8B (\texttt{qwen2}) repeats (18.0--22.8~ms TTFT, 3.9--4.9~ms TPOT), confirming RQ2 and Goals 2 and 3.
 % 在 178 笔突发上，\sys{} 服务四个 0.6B（\texttt{qwen4}）全部完成 178/178 且达 100\% 服务器 SLO（99.4--100\% 交互）、活跃 TTFT 3.5--3.7~ms（停放 54.7~ms），较四进程 vLLM（13.5~ms，单进程 0.2 配额占 26.0~GiB 显存、20.7~GiB 内存与 416 线程且停放失败）低 3.6--3.9 倍，并在四次 0.6B+8B（\texttt{qwen2}）混合复测中全达 100\% SLO（18.0--22.8~ms TTFT、3.9--4.9~ms TPOT），印证 RQ2 与目标 2、3。
@@ -127,7 +125,7 @@ On 178 request bursts, \sys{} serves four 0.6B instances (\texttt{qwen4}) with 1
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq3_ablation.pdf}
-\caption{27B hardware mechanism ablation (log scale): 2~MiB pages (2.56$\times$/1.39$\times$), replayable page faults (+2.4~ms vs premapped, 36.2$\times$ vs eager), and async copy overlap (1.60$\times$).}
+\caption{27B hardware mechanism ablation (log scale): 2~MiB pages (2.56$\times$/1.39$\times$), replayable page faults (+2.4~ms vs premapped, 36.2$\times$ vs eager), and asynchronous copy overlap (1.60$\times$).}
 % 27B 硬件机制消融（对数坐标）：2~MiB 大页（2.56/1.39 倍）、可重放页故障（较预映射仅 +2.4~ms、较急切预分配快 36.2 倍）与异步拷贝重叠（1.60 倍）。
 \label{fig:rq3_mech}
 \end{figure}
@@ -135,7 +133,7 @@ On 178 request bursts, \sys{} serves four 0.6B instances (\texttt{qwen4}) with 1
 \begin{table*}[t]
 \centering
 \footnotesize
-\renewcommand{\arraystretch}{0.88}
+\renewcommand{\arraystretch}{0.86}
 \setlength{\tabcolsep}{3.2pt}
 \caption{Summary of tool gap VRAM release (RQ1), 27B hardware ablations, 0.6B+8B colocation, Step Policy microbenchmarks (RQ3), and controlled four mode same Image Linux driver attribution and batch 16 throughput (RQ4).}
 % 工具停顿显存释放（RQ1）、27B 硬件消融、0.6B+8B 双向混部、Step 策略微基准（RQ3）及受控四模式同镜像 Linux 驱动归因与 16 并发吞吐汇总（RQ4）。
@@ -153,7 +151,9 @@ RQ3 Copy & Async Copy Engine (matrix multiply) & 31.97~ms serialized & 20.00~ms 
 RQ3 Counters & Hardware access counters (27B 1 req / 20K) & 12.75 / 9.89~ms TPOT & 12.83 / 9.93~ms TPOT & +0.63\% / +0.40\% & Low overhead hardware residency telemetry \\
 RQ3 Coloc. & 0.6B+8B Priority / Preempt (max chat TTFT) & 1,456.3 / 622.5~ms & 38.9~ms (5/5 strict SLO) & 37.4$\times$ / 16.0$\times$ & 5/5 chat + 16/16 8B done (2.5\% / 3.7\% batch cost) \\
 RQ3 Policy & Stateless Step Policy ELF load / hooks & 907 line \texttt{policy-default.so} & 1.39~$\mu$s open / 14--240~ns & $<$0.04\% step & \texttt{Policy::new} 27.2~$\mu$s, MoE \texttt{join} 3.41~$\mu$s \\
+RQ3 MoE Pol. & Qwen3.8-Flash policy swap (\texttt{static}$\to$\texttt{strata}) & 76.4\% hit, 1,126~ms / 85.7~t/s & 94.3\% hit, 687~ms / 118.4~t/s & 1.64$\times$ / 1.38$\times$ & Unchanged kernel (3,572 tier promotions, 0.6B TTFT 4.3$\times$) \\
 \midrule
+RQ4 MoE Co. & Qwen3.8-Flash + 0.6B vs Strata + vLLM & Strata 1,149~ms / 67.5~t/s & 687~ms / 118.4~t/s (0.6B 7.2~ms) & 1.67$\times$ / 1.75$\times$ & 22.6 vs 19.4~GiB expert pool, 0.6B TTFT 7.3$\times$ (standalone 7.48~ms) \\
 RQ4 Same Img & 27B Linux explicit \texttt{cuMemAlloc} (33.04~GiB virt.) & OOM at 12.45~GiB KV & 21.66~GiB phys. VRAM & Runs vs OOM & 1.07~GiB live KV (548 2~MiB pages) vs 11.17~GiB CUDA free \\
 RQ4 Same Img & 27B Linux UVM / Prefetch (48K exact match) & 6,799.3 / 6,843.9~ms, 972 IPIs & 6,004.1~ms, 0 IPIs & $-$11.7\% / $-$100\% & 43,215 interrupts on Linux, 1,180 ioctls = 0.24~s (0.33\%) \\
 RQ4 Same Img & 27B Linux UVM + host pinned $<$64~MiB & 34.4~s prefill (5 TLB IPIs) & 6,004.1~ms (0 TLB IPIs) & 5.73$\times$ faster & Host pinning cuts IPIs 99.5\% at 5.06$\times$ PCIe cost \\
@@ -171,11 +171,13 @@ On demand 2~MiB replayable page faults eliminate physical preallocation at just 
 % 按需 2~MiB 可重放页故障以仅较预映射 2~MiB 高 2.4~ms 的代价（247.0 对 244.6~ms、解码 12.77~ms）消除物理预分配，免去 8,936~ms 急切预分配等待（36.2 倍）。
 Independent copy runlists overlap general matrix multiply (GEMM) with DMA by 1.60$\times$ in microbenchmarks (31.97 to 20.00~ms), and hardware access counters add just 0.40--0.63\% decode overhead on 27B (9.89 to 9.93~ms agent, 12.75 to 12.83~ms single).
 % 独立拷贝运行列表在微基准中使通用矩阵乘（GEMM）与 DMA 重叠提速 1.60 倍（31.97 至 20.00~ms），硬件访问计数器在 27B 解码上仅增 0.40--0.63\% 开销（智能体 9.89 至 9.93~ms、单请求 12.75 至 12.83~ms）。
-By contrast, Linux UVM demand faults trail pinned DMA 10.7--12.8$\times$ (73.0/241.8/1,023.9 vs 5.7/22.6/89.6~ms), and on this Blackwell (\texttt{sm\_120}, CUDA 13.0) stack, user space interposition fails to run: LithOS~\cite{coppock2025lithos} \texttt{libsmctrl} rejects all texture processing cluster (TPC) masks, and XSched~\cite{shen2025xsched} faults in \texttt{cuLaunchKernel} on vLLM graph capture.
-% 反之，Linux UVM 按需故障较锁页 DMA 慢 10.7--12.8 倍（73.0/241.8/1,023.9 对 5.7/22.6/89.6~ms），且在该 Blackwell（\texttt{sm\_120}、CUDA 13.0）软件栈上用户态拦截无法运行：LithOS \texttt{libsmctrl} 拒绝全部纹理处理簇（TPC）掩码，XSched 在 vLLM 图捕获于 \texttt{cuLaunchKernel} 崩溃。
+By contrast, Linux UVM demand faults trail pinned DMA 10.7--12.8$\times$ (73.0/241.8/1,023.9 vs 5.7/22.6/89.6~ms).
+% 反之，Linux UVM 按需故障较锁页 DMA 慢 10.7--12.8 倍（73.0/241.8/1,023.9 对 5.7/22.6/89.6~ms）。
 
-On bidirectional colocation within 32~GiB (Qwen3-0.6B chat 5/5 plus Qwen3-8B \texttt{SWE-smith} batch 16/16 completed in every arm), enabling priority and preemption meets 5/5 strict interactive SLOs (7.9/38.9~ms med/max TTFT, 2.86/14.10~ms TPOT) at 31.90~tokens/s end-to-end batch throughput over 54.44~s (17.28~ms decode TPOT).
-% 在 32~GiB 内双向混部（Qwen3-0.6B 聊天 5/5 加 Qwen3-8B \texttt{SWE-smith} 批任务各组均 16/16 完成）中，启用优先级与抢占实现 5/5 严格交互 SLO（中位/最大 TTFT 7.9/38.9~ms、TPOT 2.86/14.10~ms）与 54.44~s 内 31.90~tokens/s 端到端批吞吐（解码 TPOT 17.28~ms）。
+On bidirectional colocation within 32~GiB (Qwen3-0.6B chat 5/5 plus Qwen3-8B \texttt{SWE-smith} batch 16/16 completed in every configuration), user space interposition baselines fail to run on this Blackwell (\texttt{sm\_120}, CUDA 13.0) stack: LithOS~\cite{coppock2025lithos} \texttt{libsmctrl} rejects all texture processing cluster (TPC) masks, and XSched~\cite{shen2025xsched} faults in \texttt{cuLaunchKernel} on vLLM graph capture.
+% 在 32~GiB 内双向混部（Qwen3-0.6B 聊天 5/5 加 Qwen3-8B \texttt{SWE-smith} 批任务各配置均 16/16 完成）中，用户态拦截基线在该 Blackwell（\texttt{sm\_120}、CUDA 13.0）软件栈上无法运行：LithOS \texttt{libsmctrl} 拒绝全部纹理处理簇（TPC）掩码，XSched 在 vLLM 图捕获于 \texttt{cuLaunchKernel} 崩溃。
+Inside \sys{}, enabling runlist priority and compute preemption meets 5/5 strict interactive SLOs (median/max TTFT 7.9/38.9~ms, TPOT 2.86/14.10~ms) at 31.90~tokens/s end-to-end batch throughput over 54.44~s (17.28~ms decode TPOT).
+% 在 \sys{} 内，启用运行列表优先级与计算抢占实现 5/5 严格交互 SLO（中位/最大 TTFT 7.9/38.9~ms、TPOT 2.86/14.10~ms）与 54.44~s 内 31.90~tokens/s 端到端批吞吐（解码 TPOT 17.28~ms）。
 Disabling priority keeps 5/5 under 2~s/100~ms server SLO but drops strict interactive SLO to 3/5 and inflates max chat TTFT 37.4$\times$ (1,456.3~ms) and median TPOT 9.3$\times$ (26.51~ms) for 2.5\% batch cost (32.71~tokens/s), while disabling preemption drops strict SLO to 4/5 and inflates max chat TTFT 16.0$\times$ (622.5~ms) and TPOT 5.6$\times$ (15.98~ms) for 3.7\% batch cost (33.13~tokens/s).
 % 关闭优先级虽仍保持 5/5 服务器 SLO，但严格交互 SLO 跌至 3/5、聊天最大 TTFT 恶化 37.4 倍（1,456.3~ms）、中位 TPOT 恶化 9.3 倍（26.51~ms），批吞吐代价仅 2.5\%（32.71~tokens/s）；关闭抢占跌至 4/5 严格 SLO、最大聊天 TTFT 恶化 16.0 倍（622.5~ms）、TPOT 恶化 5.6 倍（15.98~ms），批代价仅 3.7\%（33.13~tokens/s）。
 
@@ -183,8 +185,10 @@ Disabling priority keeps 5/5 under 2~s/100~ms server SLO but drops strict intera
 % 可插拔无状态 Step 策略。
 On the 285K host ($n{=}100$ loads, $n{=}10{,}000$ hooks), opening the full 907 line \texttt{policy-default.so} (69,640~B) takes 1.39~$\mu$s median (1.87~$\mu$s p99) for \texttt{Loaded::new} and 27.2~$\mu$s (29.4~$\mu$s p99) for \texttt{Policy::new} (\texttt{policy-sample.so}, 9,056~B: 0.56 and 2.66~$\mu$s).
 % 在 285K 主机（$n{=}100$ 次加载、$n{=}10{,}000$ 次钩子）上，打开完整 907 行 \texttt{policy-default.so}（69,640~B）的 \texttt{Loaded::new} 中位耗时 1.39~$\mu$s（p99 1.87~$\mu$s）、\texttt{Policy::new} 27.2~$\mu$s（p99 29.4~$\mu$s；9,056~B \texttt{policy-sample.so} 为 0.56 与 2.66~$\mu$s）。
-Per step pure function hooks run in 240~ns (\texttt{plan(32)}), 108~ns (\texttt{placement(64)}), 194~ns (\texttt{tier}), 103~ns (\texttt{draft}), 14~ns (\texttt{route(4)}), and 3.41~$\mu$s for MoE \texttt{join(48x128)} ($<$0.04\% of a 9.88~ms decode step), confirming RQ3 and Goals 1, 2, and 3.
-% 单步纯函数钩子耗时为 \texttt{plan(32)} 240~ns、\texttt{placement(64)} 108~ns、\texttt{tier} 194~ns、\texttt{draft} 103~ns、\texttt{route(4)} 14~ns 及 MoE \texttt{join(48x128)} 3.41~$\mu$s（不足 9.88~ms 解码步的 0.04\%），印证 RQ3 与目标 1、2、3。
+Per step pure function hooks run in 240~ns (\texttt{plan(32)}), 108~ns (\texttt{placement(64)}), 194~ns (\texttt{tier}), 103~ns (\texttt{draft}), 14~ns (\texttt{route(4)}), and 3.41~$\mu$s for MoE \texttt{join(48x128)} ($<$0.04\% of a 9.88~ms decode step).
+% 单步纯函数钩子耗时为 \texttt{plan(32)} 240~ns、\texttt{placement(64)} 108~ns、\texttt{tier} 194~ns、\texttt{draft} 103~ns、\texttt{route(4)} 14~ns 及 MoE \texttt{join(48x128)} 3.41~$\mu$s（不足 9.88~ms 解码步的 0.04\%）。
+Swapping placement policies on the unchanged kernel for Qwen3.8-Flash (\texttt{static} to \texttt{strata}, Table~\ref{tab:rq3_summary}) lifts GPU expert hit rate from 76.4\% to 94.3\% (3,572 promotions), cutting Flash TTFT 1.64$\times$ (1,125.6 to 687.3~ms), lifting decode 1.38$\times$ (85.7 to 118.4~tokens/s, 11.63 to 8.45~ms TPOT), and cutting colocated 0.6B TTFT 4.3$\times$ (31.1 to 7.2~ms).
+% 在未修改内核上切换 Qwen3.8-Flash 放置策略（\texttt{static} 至 \texttt{strata}，表~\ref{tab:rq3_summary}），GPU 专家命中率由 76.4\% 升至 94.3\%（3,572 次提升），使 Flash TTFT 降 1.64 倍（1,125.6 至 687.3~ms）、解码提速 1.38 倍（85.7 至 118.4~tokens/s，TPOT 11.63 至 8.45~ms），共存 0.6B TTFT 降 4.3 倍（31.1 至 7.2~ms）。
 
 \subsection{Single Model Efficiency, Attribution, and Footprint}
 % 单模型效率、驱动归因与系统足迹
@@ -213,11 +217,13 @@ At compute bound batch 16 (Table~\ref{tab:rq3_summary}), \sys{} runs unmodified 
 % 在计算密集的 16 并发上（表~\ref{tab:rq3_summary}），\sys{} 直接运行未修改捕获算子，于 8B 达 1,118~tokens/s（较 llama.cpp 936 快 1.19 倍，达 vLLM 1,310 与 SGLang 1,318 的 85\%），于 27B 达 747~tokens/s（较 b=16 TTFT 飙至 13.48~s 的 SGLang MTP 142.6 快 5.24 倍，达无 MTP vLLM 890 的 84\%），且 128 token 27B 首词 56~ms 优于 vLLM（80~ms）与 SGLang（87~ms）。
 On long 20K agent traces, \sys{} sustains 9.86--9.93~ms 27B decode TPOT (1.83--1.85$\times$ faster than SGLang MTP at 18.21~ms).
 % 在长 20K 智能体轨迹上，\sys{} 保持 9.86--9.93~ms 的 27B 解码 TPOT（较 SGLang MTP 的 18.21~ms 快 1.83--1.85 倍）。
+On oversubscribed 512 expert Qwen3.8-Flash (Table~\ref{tab:rq3_summary}), sharing one elastic VRAM budget with Qwen3-0.6B gives Flash a 22.6~GiB expert pool (vs 19.4~GiB under Strata beside static vLLM), achieving 687.3~ms Flash TTFT (1.67$\times$ over Strata at 1,149.1~ms), 118.4~tokens/s decode (8.45~ms TPOT, 1.75$\times$ over Strata at 67.5~tokens/s / 14.82~ms), and 7.2~ms 0.6B TTFT (7.3$\times$ over vLLM at 52.6~ms), reaching 438.7~ms TTFT and 7.48~ms TPOT (133.7~tokens/s) standalone on ShareGPT.
+% 在超显存 512 专家 Qwen3.8-Flash 上（表~\ref{tab:rq3_summary}），与 Qwen3-0.6B 共享弹性显存为 Flash 腾出 22.6~GiB 专家池（Strata 旁挂静态 vLLM 仅 19.4~GiB），实现 687.3~ms Flash TTFT（较 Strata 的 1,149.1~ms 快 1.67 倍）、118.4~tokens/s 解码（8.45~ms TPOT，较 Strata 的 67.5~tokens/s / 14.82~ms 快 1.75 倍）与 7.2~ms 0.6B TTFT（较 vLLM 的 52.6~ms 快 7.3 倍），ShareGPT 单独运行达 438.7~ms TTFT 与 7.48~ms TPOT（133.7~tokens/s）。
 
 \paragraph{Same Image Linux driver attribution.}
 % 同镜像 Linux 驱动归因。
-Holding the 27B Model Image, weights, and CUDA kernels identical isolates four \texttt{libcuda.so.1} memory modes on the byte verified 48K sample (Table~\ref{tab:rq3_summary}, retained graphs updated via \texttt{cuGraphExecMemcpyNodeSetParams} at $\sim$150 copies/step and \texttt{cuCtxSynchronize}).
-% 严格固定 27B Model Image、权重与 CUDA 算子，我们在逐字节校验的 48K 样本上横评四种 \texttt{libcuda.so.1} 驱动内存模式（表~\ref{tab:rq3_summary}，保留图经 \texttt{cuGraphExecMemcpyNodeSetParams} 每步更新约 150 拷贝节点并由 \texttt{cuCtxSynchronize} 同步）。
+Holding the 27B Model Image, weights, and CUDA kernels identical isolates four \texttt{libcuda.so.1} memory modes on a 48,064 token request producing identical output tokens across both systems (Table~\ref{tab:rq3_summary}, retained graphs updated via \texttt{cuGraphExecMemcpyNodeSetParams} at $\sim$150 copies/step and \texttt{cuCtxSynchronize}).
+% 严格固定 27B Model Image、权重与 CUDA 算子，我们在跨两系统生成完全一致输出 token 的 48,064 token 请求上横评四种 \texttt{libcuda.so.1} 驱动内存模式（表~\ref{tab:rq3_summary}，保留图经 \texttt{cuGraphExecMemcpyNodeSetParams} 每步更新约 150 拷贝节点并由 \texttt{cuCtxSynchronize} 同步）。
 The Image declares 33.04~GiB virtual device space (19.57~GiB weights, 0.09~GiB metadata, 0.93~GiB workspace, and a 12.45~GiB sparse virtual KV arena). On \sys{}, replayable 2~MiB page faults commit only 548 unique pages (1.07~GiB physical KV), totaling 21.66~GiB physical VRAM out of 31.44~GiB available (9.78~GiB headroom, zero host spillover).
 % 镜像声明 33.04~GiB 虚拟设备空间（19.57~GiB 权重、0.09~GiB 元数据、0.93~GiB 工作区与 12.45~GiB 稀疏虚拟 KV 区间）。在 \sys{} 上，2~MiB 可重放页故障仅提交 548 个独立页（1.07~GiB 物理 KV），物理显存总占 21.66~GiB（可用 31.44~GiB，余量 9.78~GiB，零主机溢出）。
 On Linux, explicit \texttt{cuMemAlloc} eagerly commits virtual reservations and hits CUDA OOM: after context init (30.95~GiB free), allocating weights (19.57~GiB) and metadata (0.09~GiB) leaves 11.17~GiB after driver alignment overhead before workspace allocation, rejecting the 12.45~GiB KV arena.
@@ -231,5 +237,7 @@ Unlike isolated bulk 4~GiB UVM transfers (Figure~\ref{fig:motivation}(a)), prefe
 % 系统足迹与轮询代价。
 Eliminating CUDA contexts and caching allocators leaves 31.44 of 32~GiB VRAM and 29.18 of 31.97~GiB RAM vs $\le$28.85~GiB in vLLM, enabling 48,064 token 27B requests (6.00~s TTFT, 9.08~ms TPOT) vs 15,760 in SGLang (3.05$\times$, Figure~\ref{fig:rq4_footprint}).
 % 消除 CUDA 上下文与缓存分配器留出 32~GiB 中 31.44~GiB 显存与 31.97~GiB 中 29.18~GiB 内存（vLLM $\le$28.85~GiB），使单卡 27B 支持 48,064 token 请求（6.00~s TTFT、9.08~ms TPOT），较 SGLang 的 15,760 扩 3.05 倍（图~\ref{fig:rq4_footprint}）。
-Kernel text is 4.27~MiB (3.75$\times$ smaller than Linux core at 16.00~MiB and 4.94$\times$ smaller than Linux plus GPU drivers at 21.08~MiB) with 0 interrupts (vs 43,215) and 0.0~ms fence stalls, trading 1,460.2 pinned host CPU seconds over the 600~s 6M trace (3.95 CPU seconds per 1,000 output tokens), confirming RQ4 and Goals 1, 3, and 4.
-% 内核代码段仅 4.27~MiB（较 Linux 核心 16.00~MiB 小 3.75 倍、较含驱动栈 21.08~MiB 小 4.94 倍），保持 0 中断（对 43,215）与 0.0~ms 栅栏等待，代价为 600~s 6M 轨迹上 1,460.2 核秒轮询 CPU 时间（每千输出 token 3.95 CPU 秒），印证 RQ4 与目标 1、3、4。
+Kernel text is 4.27~MiB (3.75$\times$ smaller than Linux core at 16.00~MiB and 4.94$\times$ smaller than Linux plus GPU drivers at 21.08~MiB) with 0 interrupts (vs 43,215) and 0.0~ms fence stalls.
+% 内核代码段仅 4.27~MiB（较 Linux 核心 16.00~MiB 小 3.75 倍、较含驱动栈 21.08~MiB 小 4.94 倍），保持 0 中断（对 43,215）与 0.0~ms 栅栏等待。
+This zero interrupt polling loop trades dedicated host CPU time for predictability, using 1,460.2 CPU seconds over the 600~s 6M trace (3.95 CPU seconds per 1,000 output tokens).
+% 该零中断轮询循环以专用主机 CPU 时间换取确定性，在 600~s 6M 轨迹上消耗 1,460.2 核秒（每千输出 token 3.95 CPU 秒）。

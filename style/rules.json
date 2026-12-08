@@ -123,6 +123,7 @@
       {"term": "whereas", "max_count": 6, "reason": "LLM overuse of 'whereas' for contrast; prefer plain 'while', 'but', or two short sentences."},
       {"term": "crucial", "max_count": 0, "reason": "Empty emphasis filler; state the concrete impact instead.", "exceptions": ["Crucial T710"]},
       {"term": "paradigm", "max_count": 1, "reason": "Abstract buzzword; prefer plain 'model', 'design', or 'architecture'."},
+      {"term": "cleanly", "max_count": 1, "reason": "Overused adverb; state the concrete property instead."},
       {"term": "affirmatively", "max_count": 0, "reason": "Stiff/bloated phrasing (e.g., 'answer RQ1 affirmatively' -> 'yes' or state the result directly)."}
     ]
   },
@@ -134,7 +135,7 @@
       "Qwen3-0.6B",
       "Qwen3-8B",
       "Qwen3.5-27B",
-      "GLM-4.7-Flash",
+      "Qwen3.8-Flash",
       "x86-64",
       "Sarathi-Serve",
       "usenix-2020-09"
@@ -228,7 +229,7 @@
     "well_known_no_def_needed": [
       "AI", "CPU", "GPU", "OS", "RAM", "PCI", "PCIe", "NVMe",
       "TCP", "HTTP", "POSIX", "CUDA", "SSD", "TB", "GB", "MB", "KB",
-      "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "GLM", "IX", "LAKE",
+      "GiB", "MiB", "KiB", "RPC", "NVIDIA", "RTX", "QEMU", "IX", "LAKE",
       "RQ", "RQ1", "RQ2", "RQ3", "RQ4", "T710", "I/O", "IO", "E820", "FIFO"
     ]
   },

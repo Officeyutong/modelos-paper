@@ -8,8 +8,8 @@ This section summarizes large model execution and discrete GPU hardware interfac
 \subsection{Large Model Execution and GPU Hardware}
 % 大模型执行与 GPU 硬件
 
-Autoregressive LLM inference executes each request in two phases.
-% 自回归 LLM 推理分两个阶段执行每个请求。
+LLM inference executes each request in two phases.
+% LLM 推理分两个阶段执行每个请求。
 During prefill, the model processes input prompt tokens in parallel to populate per layer KV cache tensors and emit the first output token, which determines TTFT.
 % 在预填充阶段，模型并行处理输入提示词 token 以填充各层 KV 缓存张量并生成首个输出 token，从而决定 TTFT。
 During decode, the model generates one token per step while reading prior KV tensors, which determines TPOT.
@@ -23,10 +23,10 @@ Dense transformers such as Qwen3-0.6B and Qwen3-8B activate every weight matrix 
 % Qwen3-0.6B 与 Qwen3-8B 等稠密 Transformer 在每个 token 上都会激活全部权重矩阵。
 Hybrid recurrent attention models such as Qwen3.5-27B~\cite{qwen2026qwen35} combine Gated DeltaNet~\cite{yang2025gateddeltanet} linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
 % Qwen3.5-27B 等混合循环注意力模型将 Gated DeltaNet 线性循环层与全注意力层结合，同时维护固定大小的循环状态与持续增长的 KV 缓存块。
-Sparse MoE models such as GLM-4.7-Flash~\cite{zeng2025glm45} route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
-% GLM-4.7-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集，其总权重超出单卡显存，因此将冷专家存放在主机内存或 NVMe 中，再将活跃专家流式迁入显存或在 CPU 核上计算冷专家。
-Across inference and fine tuning, runtime state decomposes into typed memory objects, namely weights and trainable adapters, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, optimizer moments, step lived gradients, and activation scratch buffers.
-% 横跨推理与微调训练，运行时状态可清晰分解为带类型的内存对象，即权重与可训练适配器、KV 缓存块、可复用提示前缀快照、MoE 专家分片、优化器动量、步生命周期梯度与激活暂存缓冲区。
+Sparse MoE models such as Qwen3.8-Flash route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
+% Qwen3.8-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集，其总权重超出单卡显存，因此将冷专家存放在主机内存或 NVMe 中，再将活跃专家流式迁入显存或在 CPU 核上计算冷专家。
+Across inference and fine tuning, runtime state decomposes into typed memory objects, namely weights and trainable adapters, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, optimizer moments, temporary gradients, and activation scratch buffers.
+% 横跨推理与微调训练，运行时状态可清晰分解为带类型的内存对象，即权重与可训练适配器、KV 缓存块、可复用提示前缀快照、MoE 专家分片、优化器动量、临时梯度与激活暂存缓冲区。
 
 Discrete GPUs expose four hardware subsystems that govern serving latency and memory efficiency:
 % 离散 GPU 暴露出决定服务延迟与内存效率的四大硬件子系统：
@@ -183,8 +183,8 @@ Modern interactive serving, long context agent turns, elastic multi model multip
 % 稳态延迟、中断与显存开销。
 Even when a model is already resident, general purpose OS networking, thread scheduling, and proprietary libcuda submission paths sit directly on the serving critical path.
 % 即使模型已常驻显存，通用操作系统的网络协议栈、线程调度与闭源 libcuda 提交路径仍直接处于服务关键路径上。
-Crossing user kernel boundaries across socket reads, tokenization threads, and driver submission paths adds milliseconds to short requests, stretching a 64 input token Qwen3-0.6B turn to 5.48~ms in SGLang~\cite{zheng2024sglang}, while running the identical Qwen3.5-27B Model Image atop Linux fails with out of memory under explicit CUDA allocation and under NVIDIA Unified Virtual Memory (UVM) triggers 43,215 interrupts, roughly 1,000/s decode TLB shootdown inter processor interrupts (IPIs), and 795~ms higher exact match 48K prefill TTFT than ring 0 execution (\S\ref{sec:eval}).
-% 跨越套接字读取、分词线程与驱动提交路径的用户内核边界会为短请求增加数毫秒开销（使 SGLang 中 64 输入 token 的 Qwen3-0.6B 请求拉长至 5.48~ms），而在 Linux 上运行相同 Qwen3.5-27B Model Image 于显式 CUDA 分配下直接触发显存溢出，在 NVIDIA 统一虚拟内存（UVM）下则触发 43,215 次中断、每秒约 1,000 次解码 TLB 击落核间中断（IPI），且 48K 精确匹配预填充 TTFT 较 ring 0 执行高出 795~ms（\S\ref{sec:eval}）。
+Crossing user kernel boundaries across socket reads, tokenization threads, and driver submission paths adds milliseconds to short requests, pushing a 64 input token Qwen3-0.6B turn to 5.48~ms in SGLang~\cite{zheng2024sglang}, while running the same 27B weights and operators atop Linux fails with out of memory under explicit CUDA allocation and under NVIDIA Unified Virtual Memory (UVM) triggers 43,215 interrupts, roughly 1,000/s decode TLB shootdown inter processor interrupts (IPIs), and 795~ms higher 48K prefill TTFT than ring 0 execution (\S\ref{sec:eval}).
+% 跨越套接字读取、分词线程与驱动提交路径的用户内核边界会为短请求增加数毫秒开销（使 SGLang 中 64 输入 token 的 Qwen3-0.6B 请求升至 5.48~ms），而在 Linux 上运行相同 27B 权重与算子于显式 CUDA 分配下直接触发显存溢出，在 NVIDIA 统一虚拟内存（UVM）下则触发 43,215 次中断、每秒约 1,000 次解码 TLB 击落核间中断（IPI），且 48K 预填充 TTFT 较 ring 0 执行高出 795~ms（\S\ref{sec:eval}）。
 At the same time, per process CUDA contexts, driver runtime arenas, and user space caching allocators consume over 2.5~GiB of scarce VRAM while OS page cache copies duplicate weights in host RAM, leaving vLLM~\cite{kwon2023vllm} with at most 28.85~GiB usable VRAM and capping Qwen3.5-27B context length in SGLang at 15,760 tokens.
 % 与此同时，每进程 CUDA 上下文、驱动运行时内存区与用户态缓存分配器会吞噬超过 2.5~GiB 的宝贵显存（操作系统页缓存副本则额外占用主机内存），使 vLLM 最多仅剩 28.85~GiB 可用显存，并将 SGLang 运行 Qwen3.5-27B 的上下文长度上限卡在 15,760 token。
 
@@ -196,8 +196,8 @@ Starting or switching a model traverses the VFS, the Linux page cache, pinned ho
 % 启动或切换模型需要穿越 VFS、Linux 页缓存、锁页主机暂存缓冲区、GPU 分配器初始化与图捕获流程。
 In our motivation experiments, cold starting even a 0.6B model takes 28.54~s via CRIU~\cite{criu}, 58.67~s in SGLang, and 72.87~s in ServerlessLLM~\cite{fu2024serverlessllm}.
 % 在我们的动机实验中，冷启动哪怕一个 0.6B 模型在 CRIU 中也需 28.54~s、在 SGLang 中需 58.67~s、在 ServerlessLLM 中需 72.87~s。
-At larger scales, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM (where startup profiling records 38.48~s of weight loading and 335 captured CUDA graphs consuming 180.4~MiB), while cold starting GLM-4.7-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh spends 21.4~s loading weights plus 10.0~s in pinned host staging, reaching 31.08~s to ready and 31.82~s to first token.
-% 在更大规模上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s（启动剖析显示仅权重加载即占 38.48~s，并捕获 335 张共占用 180.4~MiB 的 CUDA 图），而冷启动 GLM-4.7-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 耗费 21.4~s 加载权重加 10.0~s 锁页主机暂存，需 31.08~s 就绪且 31.82~s 输出首词。
+At larger scales, cold starting Qwen3.5-27B takes 36.24~s in llama.cpp~\cite{llamacpp} and 678.48~s in vLLM (where startup profiling records 38.48~s of weight loading and 335 captured CUDA graphs consuming 180.4~MiB), while cold starting Qwen3.8-Flash takes 50.71~s in llama.cpp and starting Strata~\cite{strata2025} fresh spends 21.4~s loading weights plus 10.0~s in pinned host staging, reaching 31.08~s to ready and 31.82~s to first token.
+% 在更大规模上，冷启动 Qwen3.5-27B 在 llama.cpp 中耗时 36.24~s、在 vLLM 中耗时 678.48~s（启动剖析显示仅权重加载即占 38.48~s，并捕获 335 张共占用 180.4~MiB 的 CUDA 图），而冷启动 Qwen3.8-Flash 在 llama.cpp 中耗时 50.71~s，全新启动 Strata 耗费 21.4~s 加载权重加 10.0~s 锁页主机暂存，需 31.08~s 就绪且 31.82~s 输出首词。
 Native C++ engines still spend tens of seconds because driver contexts, physical weight layouts, and CUDA graphs embed process virtual addresses inside captured command buffers, so parking a model or changing placement forces graph recapture or fragile user space graph caches.
 % 原生 C++ 引擎仍需数十秒，因为驱动上下文、物理权重布局与 CUDA 图将进程虚拟地址直接编码进捕获的命令缓冲区，导致停放模型或变更物理放置必须重录图或依赖脆弱的用户态图缓存。
 Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet remain confined to single process CUDA contexts that still pin 0.93~GiB of VRAM and 4.32 to 6.52~GB of host memory even for Qwen3-0.6B and cannot share scratch arenas or KV slabs globally across models.
@@ -221,8 +221,8 @@ Delegating faults to NVIDIA UVM leaves migration blind to layer execution order,
 % 将页故障委托给 NVIDIA 统一虚拟内存（UVM）会使迁移决策对层执行顺序、KV 生命周期与 MoE 路由输出一无所知。
 In our Linux characterization (Figure~\ref{fig:motivation}(a)), UVM fault migration takes 73.0~ms, 241.8~ms, and 1,023.9~ms for 256~MiB, 1~GiB, and 4~GiB transfers, running 10.7$\times$ to 12.8$\times$ slower than explicit pinned DMA (5.7 to 89.6~ms), while adding a prefetch hint cuts 4~GiB migration to 94.1~ms and confirms that missing semantic knowledge rather than hardware bandwidth causes the gap.
 % 在我们的 Linux 实测中（图~\ref{fig:motivation}(a)），UVM 页故障迁移 256~MiB、1~GiB 与 4~GiB 数据分别耗时 73.0~ms、241.8~ms 与 1,023.9~ms，较显式锁页 DMA（5.7 至 89.6~ms）慢 10.7 至 12.8 倍，而加入预取提示即可将 4~GiB 迁移压降至 94.1~ms，证实差距源于缺少语义知识而非硬件带宽。
-Meanwhile, static per process VRAM allocation wastes scarce GPU memory (Figure~\ref{fig:motivation}(b)): across 32 models (1,331 invocations) in Azure Functions traces~\cite{zhang2021harvested}, fixed share model allocations sit idle 99.1\% of the time on average (91.4\% to 99.99\%), while across 393 real coding agent sessions (68,266 requests), 85.5\% of prompts exceed 32K tokens (p50 88.8K, p90 204.3K), 86.5\% of sessions exceed single GPU KV headroom, and 95.4\% of KV gigabyte seconds remain idle across inter turn tool gaps (p50 2.4~s, p90 107.0~s).
-% 与此同时，按进程静态分配显存严重浪费宝贵显存（图~\ref{fig:motivation}(b)）：在 Azure Functions 轨迹 32 个模型（1,331 次调用）中，固定显存份额平均有 99.1\% 的时间处于空闲（91.4\% 至 99.99\%），而在 393 组真实编码智能体会话（68,266 笔请求）中，85.5\% 的提示词超过 32K token（中位 88.8K、p90 为 204.3K），86.5\% 的会话超出单卡 KV 余量，且 95.4\% 的 KV GB-秒在多轮工具调用间隙（中位 2.4~s、p90 为 107.0~s）保持空闲。
+Static per process VRAM reservation compounds this inefficiency (Figure~\ref{fig:motivation}(b)): across 32 models (1,331 invocations) in Azure Functions traces~\cite{zhang2021harvested}, fixed share model allocations sit idle 99.1\% of the time on average (91.4\% to 99.99\%), while across 393 production coding agent sessions (68,266 requests), 85.5\% of prompts exceed 32K tokens (p50 88.8K, p90 204.3K), 86.5\% of sessions exceed single GPU KV headroom, and 95.4\% of KV gigabyte seconds remain idle across inter turn tool gaps (p50 2.4~s, p90 107.0~s).
+% 静态按进程预留显存进一步加剧了浪费（图~\ref{fig:motivation}(b)）：在 Azure Functions 轨迹 32 个模型（1,331 次调用）中，固定显存份额平均有 99.1\% 的时间处于空闲（91.4\% 至 99.99\%），而在 393 组生产编码智能体会话（68,266 笔请求）中，85.5\% 的提示词超过 32K token（中位 88.8K、p90 为 204.3K），86.5\% 的会话超出单卡 KV 余量，且 95.4\% 的 KV GB-秒在多轮工具调用间隙（中位 2.4~s、p90 为 107.0~s）保持空闲。
 Conversely, user space engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, faults, or copy engine runlists, forcing complex user space emulation.
 % 反之，用户态引擎了解每个张量、KV 块、前缀树节点与路由专家，却缺乏对 GPU 页表、页故障与拷贝引擎运行列表的直接控制权，被迫构建复杂的用户态模拟层。
 For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2025,zheng2024sglang}.

@@ -256,5 +256,40 @@
       "guest_host_cpu_seconds": 1460.2,
       "cpu_seconds_per_1k_output_tokens": 3.95
     }
+  },
+  "qwen38_flash_moe_coserving": {
+    "source": "results/tables/q4-offload.json (coordinator-b-20261110-result1) & bench-flash-expert-pipeline-r1",
+    "model": "Qwen3.8-Flash-Next IQ3_S (83.6 GB, 512 experts) + Qwen3-0.6B BF16",
+    "modelos_strata_policy": {
+      "gpu_hit_rate": 0.9432,
+      "tier_promotions": 3572,
+      "expert_pool_gib": 22.61,
+      "flash_ttft_p50_ms": 687.3,
+      "flash_tpot_p50_ms": 8.45,
+      "flash_decode_tok_s": 118.36,
+      "qwen06b_ttft_p50_ms": 7.2
+    },
+    "modelos_static_policy": {
+      "gpu_hit_rate": 0.7635,
+      "tier_promotions": 0,
+      "flash_ttft_p50_ms": 1125.6,
+      "flash_tpot_p50_ms": 11.63,
+      "flash_decode_tok_s": 85.72,
+      "qwen06b_ttft_p50_ms": 31.1
+    },
+    "linux_strata_vllm": {
+      "strata_decode_hit_rate": 0.951,
+      "expert_pool_gib": 19.42,
+      "flash_ttft_p50_ms": 1149.1,
+      "flash_tpot_p50_ms": 14.82,
+      "flash_decode_tok_s": 67.5,
+      "qwen06b_ttft_p50_ms": 52.6
+    },
+    "standalone_sharegpt_modelos": {
+      "receipt": "bench-flash-expert-pipeline-r1",
+      "flash_ttft_p50_ms": 438.7,
+      "flash_tpot_p50_ms": 7.48,
+      "flash_decode_tok_s": 133.7
+    }
   }
 }

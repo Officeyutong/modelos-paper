@@ -15,7 +15,7 @@ In our characterization (\S\ref{sec:motivation}), OS networking, threading, and 
 % 在我们的特征实测（\S\ref{sec:motivation}）中，操作系统网络、线程与驱动路径为短请求增加数毫秒开销，并在长智能体对话期间触发数万次中断与快表（TLB）击落。
 At the same time, per process CUDA contexts, driver arenas, and user space allocators consume over 2.5~GiB of scarce VRAM and sharply cap maximum context length.
 % 与此同时，每进程 CUDA 上下文、驱动内存区与用户态分配器吞噬超过 2.5~GiB 宝贵显存并大幅限制最大上下文长度。
-Model startup and switching disrupt serving even more: cold starts and warm wakes across Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, SGLang~\cite{zheng2024sglang}, ServerlessLLM~\cite{fu2024serverlessllm}, llama.cpp~\cite{llamacpp}, vLLM~\cite{kwon2023vllm}, and Strata~\cite{strata2025} stretch to tens of seconds or over ten minutes.
+Model startup and switching disrupt serving even more: cold starts and warm wakes across Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, SGLang~\cite{zheng2024sglang}, ServerlessLLM~\cite{fu2024serverlessllm}, llama.cpp~\cite{llamacpp}, vLLM~\cite{kwon2023vllm}, and Strata~\cite{strata2026} stretch to tens of seconds or over ten minutes.
 % 模型启动与切换的冲击更为剧烈：CRIU、SGLang、ServerlessLLM、llama.cpp、vLLM 与 Strata 的冷启动与热唤醒耗时拖延至数十秒乃至十余分钟。
 Multi model clusters must then choose between locking largely idle VRAM to avoid restarts or suffering frequent service level objective (SLO) violations whenever traffic shifts.
 % 多模型集群因此只能在锁死大量空闲显存以规避重启、或在流量切换时频繁违背服务等级目标（SLO）之间被迫取舍。
@@ -33,8 +33,8 @@ Prior serving frameworks and specialized operating systems improve pieces of thi
 % 现有服务框架与特化操作系统改进了栈的局部环节，均未弥合这一割裂。
 User space engines such as vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sglang} add paged KV management, radix prefix caching, and sleep modes, yet sleep states stay inside single process CUDA contexts and static graphs require recapture or per step patching whenever layouts or batch shapes change.
 % vLLM 与 SGLang 等用户态引擎引入了分页 KV 管理、基数前缀缓存与休眠模式，但休眠态仍困于单进程 CUDA 上下文，且布局或批次形状一变，静态图便需重录或每步修补。
-Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2025} accelerate loading, KV sharing, or MoE offloading, yet still negotiate across process boundaries and opaque libcuda handles, forcing sprawling engine specific heuristics (\S\ref{sec:motivation}).
-% ServerlessLLM、kvcached、Aegaeon 与 Strata 等扩展加速了加载、KV 共享或 MoE 卸载，但仍需绕行进程边界与不透明 libcuda 句柄，迫使引擎在用户态堆叠庞大的启发式逻辑（\S\ref{sec:motivation}）。
+Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached (Prism)~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2026} accelerate loading, KV sharing, or MoE offloading, yet still negotiate across process boundaries and opaque libcuda handles, forcing sprawling engine specific heuristics (\S\ref{sec:motivation}).
+% ServerlessLLM、kvcached（Prism）、Aegaeon 与 Strata 等扩展加速了加载、KV 共享或 MoE 卸载，但仍需绕行进程边界与不透明 libcuda 句柄，迫使引擎在用户态堆叠庞大的启发式逻辑（\S\ref{sec:motivation}）。
 On the OS side, Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl}, and kernel bypass dataplanes~\cite{peter2014arrakis,belay2014ix,zhang2021demikernel} lower CPU and I/O overhead, yet retain general purpose POSIX abstractions and leave discrete GPUs behind vendor drivers.
 % 在操作系统侧，Exokernel、unikernel 与内核旁路数据平面降低了 CPU 与 I/O 开销，却仍保留通用 POSIX 抽象并将离散 GPU 留在厂商驱动之后。
 

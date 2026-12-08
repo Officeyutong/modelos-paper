@@ -31,19 +31,32 @@
   },
   "rq2_multimodel_slo_pct": {
     "beyond_wall_6m": {
-      "labels": ["Ours\n(Lend)", "Fixed\n(Ours)", "Sleep2", "kvcached", "Sleep1"],
-      "server_slo_pct": [66.9, 63.9, 23.9, 0.0, 0.0],
-      "interactive_slo_pct": [61.3, 55.7, 13.7, 0.0, 0.0],
-      "models_at_90pct": ["4/6", "4/6", "0/6", "0/6", "0/6"],
-      "completed": [1346, 1169, 1800, 0, 0],
-      "ttft_p50_ms": [158.4, 188.7, 18518.6, 0.0, 0.0],
-      "fail_tags": ["", "", "", "OOM", "OOM"],
-      "groups": ["modelos", "baseline_fixed", "baseline", "baseline", "baseline"]
+      "labels": ["Ours\n(Bursty)", "Ours\n(Lend)", "Fixed\n(Ours)", "Sleep2", "kvcached\n/Sleep1"],
+      "server_slo_pct": [83.7, 66.9, 63.9, 23.9, 0.0],
+      "interactive_slo_pct": [77.3, 61.3, 55.7, 13.7, 0.0],
+      "models_at_90pct": ["6/6", "4/6", "4/6", "0/6", "0/6"],
+      "completed": [300, 1346, 1169, 1800, 0],
+      "ttft_p50_ms": [71.0, 158.4, 188.7, 18518.6, 0.0],
+      "fail_tags": ["", "", "", "", "OOM"],
+      "groups": ["modelos", "modelos_cold", "baseline_fixed", "baseline", "baseline"]
     },
     "ttft_comparison_ms": {
-      "labels": ["Ours", "Sleep2", "Ours", "vLLM", "Ours"],
-      "values": [158.4, 18518.6, 3.5, 13.5, 18.0],
-      "groups": ["modelos", "baseline", "modelos", "baseline", "modelos"]
+      "labels": ["Bursty", "Over.", "Sleep2", "Ours", "vLLM", "Ours"],
+      "values": [71.0, 158.4, 18518.6, 3.5, 13.5, 18.0],
+      "groups": ["modelos", "modelos_cold", "baseline", "modelos", "baseline", "modelos"]
+    },
+    "bursty_6m_300": {
+      "receipt": "verify-6m-bursty-modelos-20261208T064147Z",
+      "requests": 300,
+      "complete": 300,
+      "server_slo_pct": 83.7,
+      "interactive_slo_pct": 77.3,
+      "ttft_p50_ms": 71.0,
+      "tpot_p50_ms": 15.0,
+      "per_model_srv_slo_pct": {
+        "rq1-m00": 86.7, "rq1-m02": 90.0, "rq1-m03": 81.7, "rq1-m04": 90.0,
+        "rq1-m01_8b": 70.0, "rq1-m05_8b": 70.0
+      }
     },
     "bursts_178": {
       "qwen4_modelos_ttft_p50_ms": [3.48, 3.73],
@@ -187,10 +200,17 @@
       "receipt": "verify-27b-linux-explicit-oom-20261208T061248Z",
       "vram_total_gib": 31.447,
       "vram_free_after_ctx_gib": 30.951,
-      "alloc1_weights_gb": 21.008,
-      "alloc2_aux_gb": 0.099,
+      "alloc1_weights_gib": 19.565,
+      "alloc2_aux_gib": 0.092,
       "vram_free_before_kv_gib": 11.166,
-      "alloc3_kv_gb": 13.365,
+      "alloc3_kv_gib": 12.447,
+      "workspace_gib": 0.931,
+      "total_virtual_gib": 33.04,
+      "modelos_faulted_2mib_pages": 548,
+      "modelos_physical_kv_gib": 1.070,
+      "modelos_total_physical_vram_gib": 21.66,
+      "explicit_50k_cap_receipt": "verify-27b-linux-explicit-50k-20261208T064050Z",
+      "explicit_50k_cap_device_only_gib": 29.55,
       "error": "cuMemAlloc_v2: CUDA status 2 (CUDA_ERROR_OUT_OF_MEMORY)"
     },
     "linux_uvm_gb": {"weights": 21.0, "kv": 13.4, "workspace": 1.0},

@@ -180,9 +180,9 @@ def plot_rq2_slo():
                                    gridspec_kw={"height_ratios": [1.10, 1.02]})
     d = DATA["rq2_multimodel_slo_pct"]
 
-    # Panel (a): Beyond 32 GiB VRAM wall — 6M (37.5 GB, full 600 s N=1,800)
+    # Panel (a): Beyond 32 GiB VRAM wall — 6M Bursty (N=300) & 6M Overload (N=1,800)
     bot = d["beyond_wall_6m"]
-    xs1 = np.array([0.0, 1.32, 2.64, 3.96, 5.28])
+    xs1 = np.array([0.0, 1.35, 2.70, 4.05, 5.40])
     w = 0.44
     ax1.set_facecolor("#FFF8F7")
     for xi, vs, vi, g, m, ftag in zip(
@@ -198,50 +198,50 @@ def plot_rq2_slo():
             ax1.text(xi + w / 2 + 0.08, vi + 2.5, f"{vi:.1f}", ha="center", va="bottom",
                      fontsize=7.0, color="#333333")
             ax1.text(xi, max(vs, vi) + 19.0, f"{m} ok", ha="center", va="bottom",
-                     fontsize=7.0, fontweight="bold", color="#005288" if g == "modelos" else "#444444")
+                     fontsize=7.0, fontweight="bold", color="#005288" if "modelos" in g else "#444444")
         else:
             ax1.plot(xi, 12.0, marker="x", markersize=6.8, markeredgewidth=1.8, color="#B30000", zorder=5)
             ax1.text(xi, 26.0, f"{ftag}\n{m}", ha="center", va="bottom",
                      fontsize=7.0, fontweight="bold", color="#B30000", linespacing=0.92)
     ax1.set_xticks(xs1)
     ax1.set_xticklabels(bot["labels"], fontsize=7.0)
-    ax1.set_xlim(-0.72, 6.00)
-    ax1.set_ylim(0, 122)
+    ax1.set_xlim(-0.72, 6.15)
+    ax1.set_ylim(0, 142)
     ax1.set_yticks([0, 50, 100])
     ax1.set_ylabel("SLO (%)", fontsize=7.3)
-    ax1.set_title("(a) Beyond 32 GiB Wall: 6M (37.5 GB, N=1,800, 600 s)",
+    ax1.set_title("(a) Beyond 32 GiB Wall: 6M Bursty & Overload (37.5 GB)",
                   fontsize=7.2, fontweight="bold", color="#B30000", pad=2.5, loc="left")
     ax1.text(
-        0.74, 0.94,
-        "Solid: Srv / Dot: Int\n(ok = models >=90%)",
+        0.79, 0.96,
+        "Solid: Srv / Dot: Int\nok: >=70% b. / >=90% ov.",
         transform=ax1.transAxes, ha="center", va="top", fontsize=7.0, color="#222222",
-        linespacing=1.05,
-        bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#CCCCCC", linewidth=0.55),
+        linespacing=1.02,
+        bbox=dict(boxstyle="round,pad=0.12", facecolor="white", edgecolor="#CCCCCC", linewidth=0.55),
     )
 
     # Panel (b): Median TTFT (log scale) across 6M wall & 178-req bursts
     tc = d["ttft_comparison_ms"]
-    xs2 = np.array([0.0, 0.96,  2.26, 3.22,  4.52])
+    xs2 = np.array([0.0, 0.94, 1.88,  3.12, 4.06,  5.30])
     for xi, v, g in zip(xs2, tc["values"], tc["groups"]):
         col, hatch = STYLE[g]
-        ax2.bar(xi, v, width=0.64, color=col, hatch=hatch, edgecolor="black", linewidth=0.55)
+        ax2.bar(xi, v, width=0.62, color=col, hatch=hatch, edgecolor="black", linewidth=0.55)
     ax2.set_xticks(xs2)
     ax2.set_xticklabels(tc["labels"], fontsize=7.0)
-    ax2.set_xlim(-0.60, 5.15)
+    ax2.set_xlim(-0.58, 5.92)
     ax2.set_yscale("log")
     ax2.set_ylim(1.5, 950000)
     ax2.set_yticks([2, 10, 100, 1000, 10000])
     ax2.set_yticklabels(["2", "10", "100", "1k", "10k"], fontsize=7.0)
     ax2.yaxis.set_minor_formatter(NullFormatter())
     ax2.set_ylabel("TTFT p50 (ms)", fontsize=7.3)
-    ax2.set_title("(b) Median TTFT: 6M (117x) & 178-Req Bursts (3.9x)",
+    ax2.set_title("(b) Median TTFT: 6M Wall (117x) & 178-Req Bursts (3.9x)",
                   fontsize=7.2, fontweight="bold", color="#005288", pad=2.5, loc="left")
-    lbls2 = ["158", "18.5s", "3.5", "13.5", "18.0"]
+    lbls2 = ["71", "158", "18.5s", "3.5", "13.5", "18.0"]
     for xi, v, lbl in zip(xs2, tc["values"], lbls2):
         ax2.text(xi, v * 1.28, lbl, ha="center", va="bottom", fontsize=7.0, fontweight="bold")
-    ax2.axvline(1.61, color="#BBBBBB", linestyle=":", linewidth=0.9)
-    ax2.axvline(3.87, color="#BBBBBB", linestyle=":", linewidth=0.9)
-    add_group_headers(ax2, [(0.48, "6M (117x)"), (2.74, "4x0.6B (3.9x)"), (4.52, "2M Mix")],
+    ax2.axvline(2.50, color="#BBBBBB", linestyle=":", linewidth=0.9)
+    ax2.axvline(4.68, color="#BBBBBB", linestyle=":", linewidth=0.9)
+    add_group_headers(ax2, [(0.94, "6M >32 GiB"), (3.59, "4x0.6B (3.9x)"), (5.30, "2M Mix")],
                       y_axes=0.98, fontsize=7.0)
 
     handles = [

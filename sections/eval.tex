@@ -162,8 +162,8 @@ User space interposition baselines fail to run on this Blackwell (\texttt{sm\_12
 % 用户态拦截基线在该 Blackwell（\texttt{sm\_120}、CUDA 13.0）软件栈上无法运行：LithOS \texttt{libsmctrl} 拒绝全部纹理处理簇（TPC）掩码，XSched 在 vLLM 图捕获于 \texttt{cuLaunchKernel} 崩溃。
 Inside \sys{}, all 5/5 chat and 16/16 batch requests finish in every configuration, and enabling both priority and preemption meets 5/5 strict interactive SLOs (7.9~ms median / 38.9~ms max chat TTFT, 31.9~tokens/s batch throughput).
 % 在 \sys{} 内，各配置均完成 5/5 聊天与 16/16 批请求，同时启用优先级与抢占达成 5/5 严格交互 SLO（聊天中位 7.9~ms / 最大 38.9~ms TTFT，批吞吐 31.9~tokens/s）。
-Without priority, max chat TTFT inflates 37.4$\times$ (median 4.3$\times$, strict SLO drops to 3/5) for only 2.5\% batch gain; without preemption, max TTFT inflates 16.0$\times$ (4/5 SLO) for 3.7\% batch gain, confirming low cost hardware isolation.
-% 关闭优先级使最大聊天 TTFT 恶化 37.4 倍（中位 4.3 倍，严格 SLO 跌至 3/5）仅换回 2.5\% 批吞吐；关闭抢占使最大 TTFT 恶化 16.0 倍（4/5 SLO）仅换回 3.7\% 批吞吐，证实低代价硬件隔离。
+Without priority, max chat TTFT inflates 37.4$\times$ (median 4.3$\times$, strict SLO drops to 3/5) for only 2.5\% batch gain; without preemption, max TTFT inflates 16.0$\times$ (4/5 SLO) for 3.7\% batch gain, confirming low cost latency isolation.
+% 关闭优先级使最大聊天 TTFT 恶化 37.4 倍（中位 4.3 倍，严格 SLO 跌至 3/5）仅换回 2.5\% 批吞吐；关闭抢占使最大 TTFT 恶化 16.0 倍（4/5 SLO）仅换回 3.7\% 批吞吐，证实低代价延迟隔离。
 
 \paragraph{Pluggable stateless Step Policies.}
 % 可插拔无状态 Step 策略。

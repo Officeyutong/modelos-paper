@@ -2,7 +2,7 @@
 % 背景与研究动机
 \label{sec:motivation}
 
-This section summarizes large model execution and discrete GPU hardware interfaces, then examines why running modern serving workloads atop general purpose operating systems, proprietary user space libcuda runtimes, and ioctl based GPU kernel drivers incurs steep overheads across steady state latency, usable VRAM, lifecycle transitions, and multi model memory management.
+This section summarizes large model execution and discrete GPU hardware interfaces, then examines why running modern serving workloads above general purpose operating systems, proprietary user space libcuda runtimes, and ioctl based GPU kernel drivers incurs steep overheads across steady state latency, usable VRAM, lifecycle transitions, and multi model memory management.
 % 本节概述大模型执行结构与离散 GPU 硬件接口，随后剖析为何在通用操作系统、闭源用户态 libcuda 运行时及基于 ioctl 的 GPU 内核驱动之上运行现代模型服务负载会在稳态延迟、可用显存、生命周期切换与多模型内存管理四个维度付出高昂代价。
 
 \subsection{Large Model Execution and GPU Hardware}
@@ -174,7 +174,7 @@ Modern interactive serving, long context agent turns, elastic multi model multip
 \draw[ctrl] (9.4, -0.52) -- (10.0, -0.52) node[right, text=black, font=\scriptsize]{Policy tables / telemetry};
 \draw[wall] (13.8, -0.52) -- (14.4, -0.52) node[right, text=black, font=\scriptsize]{Syscall wall};
 \end{tikzpicture}
-\caption{Architectural contrast between conventional serving stacks and \sys{}. Panel~(a) shows how isolated processes, proprietary user space libcuda runtimes, Linux virtual file system (VFS) and page cache layers, and ioctl scoped GPU kernel drivers split model semantics from hardware control. Panel~(b) shows how \sys{} validates Model Images at load time and unifies a reusable ring 0 kernel substrate over direct GPU and I/O hardware beneath pluggable stateless Step Policies, turning model park and wake into fast Active and Parked transitions.}
+\caption{Architectural contrast between conventional serving stacks and \sys{}. Panel~(a) shows how isolated processes, proprietary user space libcuda runtimes, Linux virtual file system (VFS) and page cache layers, and ioctl scoped GPU kernel drivers split model semantics from hardware control. Panel~(b) shows how \sys{} validates Model Images at load time and unifies a reusable ring 0 kernel substrate over direct GPU and I/O hardware under pluggable stateless Step Policies, turning model park and wake into fast Active and Parked transitions.}
 % 传统服务栈与 \sys{} 的架构对比：子图~(a) 展示孤立进程、闭源用户态 libcuda 运行时、Linux 虚拟文件系统（VFS）与页缓存以及 ioctl 隔离的 GPU 内核驱动如何将模型语义与硬件控制割裂；子图~(b) 展示 \sys{} 如何在加载期校验 Model Image，并在可插拔无状态 Step 策略之下统一直接驱动 GPU 与 I/O 硬件的可复用 ring 0 内核基座，将模型停放与唤醒转化为快速的 Active 与 Parked 切换。
 \label{fig:arch}
 \end{figure*}
@@ -185,7 +185,7 @@ Even when a model is already resident, general purpose OS networking, thread sch
 % 即使模型已常驻显存，通用操作系统的网络协议栈、线程调度与闭源 libcuda 提交路径仍直接处于服务关键路径上。
 Socket reads, tokenization threads, and driver submissions cross the user kernel boundary on every request, pushing a 64 input token Qwen3-0.6B turn to 5.48~ms in SGLang~\cite{zheng2024sglang}.
 % 套接字读取、分词线程与驱动提交在每次请求中均需穿越用户内核边界，使 SGLang 中 64 输入 token 的 Qwen3-0.6B 请求升至 5.48~ms。
-On the identical 27B weights and CUDA operators atop Linux, explicit CUDA allocation runs out of memory (OOM) on 32~GiB, while NVIDIA Unified Virtual Memory (UVM) fires 43,215 interrupts, triggers roughly 1,000/s decode TLB shootdown inter processor interrupts (IPIs), and adds 795~ms to 48K prefill latency (\S\ref{sec:eval}).
+On the identical 27B weights and CUDA operators above Linux, explicit CUDA allocation runs out of memory (OOM) on 32~GiB, while NVIDIA Unified Virtual Memory (UVM) fires 43,215 interrupts, triggers roughly 1,000/s decode TLB shootdown inter processor interrupts (IPIs), and adds 795~ms to 48K prefill latency (\S\ref{sec:eval}).
 % 在 Linux 上运行相同的 27B 权重与 CUDA 算子时，显式 CUDA 分配在 32~GiB 显存下直接溢出（OOM），而 NVIDIA 统一虚拟内存（UVM）触发 43,215 次中断、每秒约 1,000 次解码 TLB 击落核间中断（IPI），并为 48K 预填充增加 795~ms 延迟（\S\ref{sec:eval}）。
 Meanwhile, per process CUDA contexts, driver arenas, and caching allocators consume over 2.5~GiB of VRAM while uncontrolled OS page cache copies duplicate weights per process, leaving vLLM~\cite{kwon2023vllm} with at most 28.85~GiB usable VRAM and capping single request 27B context in SGLang at 15,760 tokens.
 % 与此同时，每进程 CUDA 上下文、驱动内存区与缓存分配器吞噬超过 2.5~GiB 显存，不受控的操作系统页缓存副本按进程重复占用主机内存，使 vLLM 最多仅剩 28.85~GiB 可用显存，并将 SGLang 单请求 27B 上下文上限卡在 15,760 token。

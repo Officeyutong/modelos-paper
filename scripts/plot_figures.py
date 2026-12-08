@@ -235,7 +235,7 @@ def plot_rq2_slo():
     ax2.set_yticklabels(["2", "10", "100", "1k", "10k"], fontsize=7.8)
     ax2.yaxis.set_minor_formatter(NullFormatter())
     ax2.set_ylabel("TTFT p50 (ms)", fontsize=8.2)
-    ax2.set_title("(b) Median TTFT: 6M Wall (117x) & 178-Req Bursts (3.9x)",
+    ax2.set_title("(b) Completed Median TTFT: 6M Wall & 178-Req Bursts (3.9x)",
                   fontsize=8.0, fontweight="bold", color="#005288", pad=2.5, loc="left")
     lbls2 = ["71", "158", "18.5s", "3.5", "13.5", "18.0"]
     for xi, v, lbl in zip(xs2, tc["values"], lbls2):

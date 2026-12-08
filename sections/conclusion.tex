@@ -4,7 +4,7 @@
 
 Dedicated AI hosts run large models as their primary workload, yet conventional stacks trap serving inside process oriented OSes and proprietary libcuda runtimes that split model semantics from hardware control.
 % 专用 AI 主机以大模型作为核心负载，而传统软件栈却将服务困在割裂模型语义与硬件控制的进程操作系统及闭源 libcuda 运行时之中。
-We presented \sys{}, a standalone Rust OS elevating Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first class OS abstractions beneath stateless Step Policies.
+We presented \sys{}, a standalone Rust OS elevating Model Images, Model Instances, Model Objects, Steps, and Relocatable Canonical Programs to first-class OS abstractions beneath stateless Step Policies.
 % 我们提出了 \sys{}，一个将 Model Image、Model Instance、Model Object、Step 与可重定位规范程序提升为一等操作系统抽象并置于无状态 Step 策略之下的独立 Rust 操作系统。
-Uniting workload semantics with direct hardware control turns multi gigabyte switches into millisecond OS transitions, collapses scheduling and tiering into pure decision tables, and delivers full GPU memory and low latency across dense, hybrid, and sparse MoE models.
-% 将负载语义与直接硬件控制统一起来，使数十 GB 级切换转化为毫秒级操作系统转换，将调度与分层收敛为纯粹的决策表，并在稠密、混合与稀疏 MoE 模型上提供完整显存与低延迟执行。
+This unification turns multi gigabyte switches into millisecond OS transitions, collapses scheduling and tiering into pure decision tables, and delivers full GPU memory and low latency across dense, hybrid, and sparse MoE models.
+% 这一统一使数十 GB 级切换转化为毫秒级操作系统转换，将调度与分层收敛为纯粹的决策表，并在稠密、混合与稀疏 MoE 模型上提供完整显存与低延迟执行。

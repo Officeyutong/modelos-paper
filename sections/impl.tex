@@ -4,38 +4,55 @@
 
 \sys{} maps the two layer design of \S\ref{sec:design} onto a standalone ring 0 Rust kernel booting on bare x86-64 hardware or inside a KVM guest with VFIO GPU passthrough.
 % \sys{} 将 \S\ref{sec:design} 的双层设计映射到独立 ring 0 Rust 内核，直接引导在裸机 x86-64 硬件或带 VFIO GPU 直通的 KVM 虚拟机中。
-Minimal early boot code handles the x86 boot header, decompression, E820 memory map discovery, Advanced Configuration and Power Interface (ACPI) table parsing, and worker core startup, after which one dedicated Rust owner core assumes direct control of all devices in a single lock free polling loop.
-% 极简早期引导代码处理 x86 引导头、解压、E820 内存图发现、ACPI 表解析及工作核启动，随后单个专用 Rust 主控核在单一无锁轮询循环中直接接管全部设备。
-This owner loop polls four hardware interfaces: (1)~network interface card (NIC) rings running an in kernel TCP stack, HTTP and Server Sent Events (SSE) server, and tokenizer, (2)~polled NVMe queues reading weight and prefix extents directly into physical memory, (3)~GPU GPFIFO command rings, completion words, replayable page fault buffers, and access counter buffers, and (4)~lockless descriptor rings dispatching vectorized CPU MoE expert kernels and copy assisted prompt workers to dedicated worker cores.
-% 该主控循环轮询四类硬件接口：（1）网卡（NIC）收发环上的内核常驻 TCP、HTTP/SSE 与分词器，（2）将权重与前缀区间直读物理内存的轮询 NVMe 队列，（3）GPU GPFIFO 命令环、完成字、可重放页故障缓冲与访问计数器缓冲，以及（4）向专用工作核派发向量化 CPU MoE 专家算子与拷贝辅助提示词工作项的无锁描述符环。
+Minimal early boot code handles the x86 boot header, decompression, E820 memory map discovery, Advanced Configuration and Power Interface (ACPI) table parsing, and worker core startup.
+% 极简早期引导代码处理 x86 引导头、解压、E820 内存图发现、高级配置与电源接口（ACPI）表解析及工作核启动。
+One dedicated Rust owner core then assumes direct control of all devices in a single lock free polling loop over four hardware interfaces:
+% 随后，单个专用 Rust 主控核在单一无锁轮询循环中直接接管四大硬件接口：
+(1)~network interface card (NIC) rings running an in kernel TCP stack, HTTP and Server Sent Events (SSE) server, and tokenizer;
+% （1）网卡（NIC）收发环上的内核常驻 TCP、HTTP/SSE 服务与分词器；
+(2)~polled NVMe queues streaming weight and prefix extents directly into physical memory;
+% （2）将权重与前缀区间直读物理内存的轮询 NVMe 队列；
+(3)~GPU GPFIFO command rings, completion words, replayable page fault buffers, and access counter buffers; and
+% （3）GPU GPFIFO 命令环、完成字、可重放页故障缓冲与访问计数器缓冲；以及
+(4)~lockless descriptor rings dispatching vectorized CPU MoE expert kernels and copy assisted prompt workers to dedicated worker cores.
+% （4）向专用工作核派发向量化 CPU MoE 专家算子与拷贝辅助提示词工作项的无锁描述符环。
 Because Step submission is non blocking, GPU compute executes asynchronously while the owner advances HTTP framing, tokenization, NVMe queues, and worker dispatch.
 % 由于 Step 提交是非阻塞的，GPU 计算异步执行期间主控核继续推进 HTTP 组帧、分词、NVMe 队列与工作核派发。
 When all queues are quiet, cores sleep on completion or descriptor state words using hardware \texttt{UMWAIT} and \texttt{MWAIT} instructions, achieving 0 delivered hardware interrupts across active serving windows.
 % 当所有队列空闲时，处理器核通过硬件 \texttt{UMWAIT} 与 \texttt{MWAIT} 指令在完成字或描述符状态字上休眠，在活跃服务窗口内实现 0 硬件中断。
 
-To control discrete GPUs directly from this polling loop without libcuda, \sys{} captures GPU initialization once per board and firmware version into a cyclic redundancy check (CRC32) verified boot tape and replays PCI and register memory mapped I/O (MMIO) writes, VRAM initialization, and live GPU System Processor (GSP) firmware remote procedure calls (RPCs) at boot while live patching timer offsets and inspecting channel allocation RPCs to discover instance blocks and handles.
-% 为在不依赖 libcuda 的情况下从轮询循环直控离散 GPU，\sys{} 按硬件板卡与固件版本将 GPU 初始化一次性捕获为经循环冗余校验（CRC32）保护的引导记录，启动时重放 PCI/MMIO 写、显存初始化与实时 GPU 系统处理器（GSP）固件远程过程调用（RPC），同时实时修补时钟偏移并检查通道分配 RPC 以发现实例块与句柄。
+To control discrete GPUs directly from this polling loop without libcuda, \sys{} captures GPU initialization once offline per board and firmware version into a cyclic redundancy check (CRC32) verified boot tape.
+% 为在不依赖 libcuda 的情况下从轮询循环直控离散 GPU，\sys{} 按硬件板卡与固件版本离线捕获一次 GPU 初始化序列，生成经循环冗余校验（CRC32）保护的引导记录。
+At boot, the kernel replays PCI and register memory mapped I/O (MMIO) writes, VRAM initialization, boost clock setup, and live GPU System Processor (GSP) firmware remote procedure calls (RPCs), live patching timer offsets and inspecting channel allocation RPCs to discover instance blocks and handles.
+% 启动时，内核重放 PCI 与寄存器内存映射 I/O（MMIO）写、显存初始化、睿频时钟配置与实时 GPU 系统处理器（GSP）固件远程过程调用（RPC），同时实时修补时钟偏移并检查通道分配 RPC 以发现实例块与句柄。
+Unlike GPUReplay~\cite{park2022gpureplay}, which replays user space CUDA command streams atop Linux, this boot tape brings up the bare device once at boot while unrecoverable GPU hardware faults recover via virtual machine reset.
+% 与在 Linux 上重放用户态 CUDA 命令流的 GPUReplay 不同，该引导记录仅在启动时一次性拉起裸设备，不可恢复的 GPU 硬件故障则经由虚拟机复位恢复。
 After enabling interleaved runlist scheduling and compute preemption, the kernel manages five level 57 bit 2~MiB GPU page tables directly, uploads compiled CUDA binaries into segmented VRAM base address register (BAR) mappings, rings GPFIFO doorbells, and drives independent copy engines and device semaphores.
 % 启用交错运行列表调度与计算抢占后，内核直接管理五级 57 位 2~MiB GPU 页表、将已编译 CUDA 二进制上传至分段显存基址寄存器（BAR）映射、敲响 GPFIFO 门铃并直驱独立拷贝引擎与设备信号量。
+
 The two hardware memory pipelines of \S\ref{sec:memtiers} enforce strict progress and quiescence inside the owner loop.
 % \S\ref{sec:memtiers} 的两条硬件内存流水线在主控循环中执行严格的推进与静默协议。
-On KV tail writes, the replayable page fault handler drains up to 64 fault entries per pass, backs each fault from admission reserved 2~MiB VRAM frames or reclaimed idle prefix snapshots, updates page table leaves, invalidates the TLB, and posts one batched hardware fault replay.
-% 写入 KV 尾块时，可重放页故障处理器每轮最多排空 64 条故障条目，从准入预留的 2~MiB 显存帧或回收的空闲前缀快照中提供物理页、更新页表叶项、刷新 TLB 并提交单次批量故障重放。
-Before reclaiming or migrating frames during parking or access counter tiering (1~s decaying heat score), the owner drains the Instance's active Step completion fence and pauses counter notifications so no in flight compute or DMA reads stale backing across the five phase alias remap: allocate destination, map alias, issue asynchronous DMA, atomically swap page table entries with TLB invalidation, and remove the alias.
-% 在停放回收或访问计数器分层迁移（1~s 衰减热度）前，主控核先排空该实例活跃 Step 的完成栅栏并暂停计数器通知，确保五阶段别名重映射（分配目标、映射别名、发起异步 DMA、原子替换页表项并刷新 TLB、移除别名）期间无在途计算或 DMA 读取陈旧存储。
+On KV tail writes, the replayable page fault handler drains up to 64 fault entries per pass, allocates 2~MiB VRAM frames from admission reserves or reclaimed idle prefix snapshots, updates page table leaves, flushes the TLB, and posts one batched hardware fault replay.
+% 写入 KV 尾块时，可重放页故障处理器每轮最多排空 64 条故障条目，从准入预留或回收的空闲前缀快照中分配 2~MiB 显存帧、更新页表叶项、刷新 TLB 并提交单次批量故障重放。
+Before reclaiming or migrating frames during parking or access counter tiering (1~s decaying heat score), the owner drains the Model Instance's active Step completion fence and pauses counter notifications.
+% 在停放回收或访问计数器分层迁移（1~s 衰减热度）前，主控核先排空该 Model Instance 活跃 Step 的完成栅栏并暂停计数器通知。
+This quiescence guarantees that no active compute or DMA reads stale backing across the five phase alias remap: allocate destination, map alias, issue asynchronous DMA, atomically swap page table entries with TLB invalidation, and remove the alias.
+% 该静默协议确保在五阶段别名重映射（分配目标、映射别名、发起异步 DMA、原子替换页表项并刷新 TLB、移除别名）期间无活跃计算或 DMA 读取陈旧存储。
 
-Atop these direct hardware queues, both declarative graph composition and offline captured engine graphs lower into a single \texttt{ProgramTemplate} representation consisting of two patched binary structures.
-% 在上述直连硬件队列之上，声明式图合成与离线捕获引擎图均下沉为包含两个可修补二进制结构的统一 \texttt{ProgramTemplate} 表示。
-The first is a descriptor arena of 256 byte aligned constant banks (\texttt{CB0}) paired with 384 byte GPU Queue Meta Data (QMD) descriptors patching completion signals, dependent QMD chain pointers, constant bank self pointers, worker publish flags, and 8 byte kernel argument pointers, with dirty byte range tracking so unchanged descriptors skip upload entirely.
-% 其一是由 256 字节对齐常量库（\texttt{CB0}）与 384 字节 GPU 队列元数据（QMD）描述符组成的描述符区，修补完成信号、依赖 QMD 链指针、常量库自指针、工作核发布标志与 8 字节算子参数指针，并通过脏字节区间追踪跳过未变描述符上传。
-The second is a GPFIFO pushbuffer patching root launch commands, virtual to virtual copy engine packets, and device semaphore acquires and releases.
-% 其二是修补根启动命令、虚地址拷贝引擎数据包与设备信号量获取释放的 GPFIFO 推送缓冲区。
-Load time checks verify every recorded static and dynamic relocation site targets a declared Model Object extent, and double buffered preparation slots stage Step $N{+}1$ during Step $N$ while uploading dynamic request row tables in one patched DMA copy.
+Atop these direct hardware queues, both declarative graph composition and offline captured engine graphs lower into one \texttt{ProgramTemplate} format with two relocatable binary structures.
+% 在上述直连硬件队列之上，声明式图合成与离线捕获引擎图均下沉为包含两个可重定位二进制结构的统一 \texttt{ProgramTemplate} 格式。
+The first is a descriptor arena of 256 byte aligned constant banks (\texttt{CB0}) paired with 384 byte GPU Queue Meta Data (QMD) descriptors.
+% 其一是由 256 字节对齐常量库（\texttt{CB0}）与 384 字节 GPU 队列元数据（QMD）描述符组成的描述符区。
+Inside these descriptors, the kernel patches completion signals, dependent QMD chain pointers, constant bank pointers, worker publish flags, and 8 byte kernel argument pointers, tracking dirty byte ranges to skip uploading unchanged descriptors.
+% 在这些描述符内部，内核修补完成信号、依赖 QMD 链指针、常量库指针、工作核发布标志与 8 字节算子参数指针，并追踪脏字节区间以跳过未变描述符的上传。
+The second structure is a GPFIFO pushbuffer in which the kernel patches root launch commands, virtual copy engine packets, and device semaphore acquires and releases.
+% 第二个结构是 GPFIFO 推送缓冲区，内核在其中修补根启动命令、虚地址拷贝引擎数据包与设备信号量获取释放操作。
+Load time checks verify every static and dynamic relocation site targets a declared Model Object extent, and double buffered preparation slots stage Step $N{+}1$ during Step $N$ while uploading dynamic request row tables in one patched DMA copy.
 % 加载期校验核实每条静态与动态重定位条目均指向已声明的 Model Object 区间，双缓冲准备槽在第 $N$ 步执行期间预备第 $N{+}1$ 步，并通过单次修补 DMA 拷贝上传动态请求行表。
-To keep serving policies extensible without rebuilding the kernel, standalone Step Policies compile against \texttt{os/policy-abi} and hot load as dynamic ELF policy objects between Steps, while \texttt{os/engine/training.rs} implements a host unit tested training controller over the identical Step interface.
-% 为在不重编内核的前提下保持策略可扩展性，独立 Step 策略针对 \texttt{os/policy-abi} 编译并在 Step 间隙作为动态 ELF 对象热加载，而 \texttt{os/engine/training.rs} 在同一 Step 接口上实现了经主机单元测试验证的训练控制器。
+To keep serving policies extensible without rebuilding the kernel, standalone Step Policies compile against \texttt{os/policy-abi} and hot load as dynamic ELF policy objects between Steps (for extensibility, \texttt{os/engine/training.rs} also implements a host unit tested training controller over the same Step interface).
+% 为在不重编内核的前提下保持策略可扩展性，独立 Step 策略针对 \texttt{os/policy-abi} 编译并在 Step 间隙作为动态 ELF 对象热加载（作为扩展性验证，\texttt{os/engine/training.rs} 也在同一 Step 接口上实现了经主机单元测试验证的训练控制器）。
 
-Using this substrate, we integrate three production model families: dense transformers (Qwen3-0.6B, Qwen3-8B), hybrid recurrent attention (Qwen3.5-27B in 4 bit floating point (NVFP4) with Gated DeltaNet, full attention, retained prefill index tables, and MTP), and oversubscribed sparse MoE (Qwen3.8-Flash with 512 experts, resident VRAM expert caching, shared activation quantization buffers, asynchronous DMA staging, and polling CPU workers).
-% 基于该基座，我们集成了三大生产模型家族：稠密 Transformer（Qwen3-0.6B、Qwen3-8B）、混合循环注意力（带 Gated DeltaNet、全注意力、预填充索引表与 MTP 的 NVFP4 Qwen3.5-27B）以及超显存稀疏 MoE（含 512 专家、常驻专家缓存、共享激活量化缓冲、异步 DMA 暂存与轮询 CPU 工作核的 Qwen3.8-Flash）。
+We integrate three production model families atop this substrate: dense transformers (Qwen3-0.6B, Qwen3-8B), hybrid recurrent attention (Qwen3.5-27B in 4 bit floating point (NVFP4) with Gated DeltaNet, full attention, retained prefill index tables, and MTP), and oversubscribed sparse MoE (Qwen3.8-Flash with 512 experts, resident VRAM expert caching, shared activation quantization buffers, asynchronous DMA staging, and polling CPU workers).
+% 我们在该基座上集成了三大生产模型家族：稠密 Transformer（Qwen3-0.6B、Qwen3-8B）、混合循环注意力（带 Gated DeltaNet、全注意力、预填充索引表与 MTP 的 4 位浮点（NVFP4）Qwen3.5-27B）以及超显存稀疏 MoE（含 512 专家、常驻专家缓存、共享激活量化缓冲、异步 DMA 暂存与轮询 CPU 工作核的 Qwen3.8-Flash）。
 The complete OS totals 67,328 lines of Rust compiling to a 4.27~MiB \texttt{.text} image: 49,722 lines (73.9\%) for the kernel substrate and drivers, 16,699 lines (24.8\%) for all three model family bindings plus the shared activation and Linux adapter (\S\ref{sec:eval}), and 907 lines (1.3\%) for pluggable Step Policies.
 % 整套操作系统共计 67,328 行 Rust，编译为 4.27~MiB \texttt{.text} 镜像：内核基座与驱动占 49,722 行（73.9\%），三大模型家族绑定及 \S\ref{sec:eval} 对照用共享激活与 Linux 适配层占 16,699 行（24.8\%），可插拔 Step 策略层仅占 907 行（1.3\%）。

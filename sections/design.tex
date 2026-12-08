@@ -85,33 +85,8 @@ Relocatable execution removes graph capture and restart bottlenecks, yet multi m
 % 可重定位执行消除了图捕获与重启瓶颈，但只要物理内存控制仍割裂在语义盲视操作系统与硬件盲视用户态引擎之间，多模型共享与超显存 MoE 服务仍会受阻。
 \sys{} therefore consolidates all physical VRAM, host RAM, and NVMe extents across all active and parked Model Instances under one global memory manager.
 % \sys{} 因此将全部活跃与停放态 Model Instance 的物理显存、主机内存与 NVMe 区间收归统一的全局内存管理器。
-Because the kernel substrate owns the GPU MMU and device queues directly in ring 0, model aware placement and scheduling drive ten hardware mechanisms summarized in Table~\ref{tab:os_mechanisms}, eliminating driver ioctls and interrupt overhead (Goal 1).
-% 由于内核基座在 ring 0 直接掌管 GPU MMU 与设备队列，模型感知的放置与调度可直接驱动表~\ref{tab:os_mechanisms} 总结的十项硬件机制，消除驱动 ioctl 与中断开销（目标 1）。
-
-\begin{table}[t]
-\centering
-\caption{Hardware mechanisms controlled directly by the \sys{} kernel substrate in ring 0 and their model native roles.}
-% \sys{} 内核基座在 ring 0 直接控制的十项硬件机制及其模型原生角色。
-\label{tab:os_mechanisms}
-\footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{@{} >{\raggedright\arraybackslash}p{3.00cm} >{\raggedright\arraybackslash}p{5.00cm} @{}}
-\toprule
-\textbf{Hardware Mechanism} & \textbf{Model Native Role in \sys{}} \\
-\midrule
-GPU 2~MiB large pages & Shrink weight and KV translation lookaside buffer (TLB) footprint across multi GiB models \\
-GPU replayable page faults & Demand place KV extents and cold objects on first touch \\
-GPU access counters & Hardware hot and cold telemetry for KV blocks and experts \\
-Multiple copy engines & Independent DMA runlists overlapping transfers with compute \\
-Device semaphores & Direct hardware synchronization across compute and copy queues \\
-Runlist priorities & Preempt background work for latency sensitive requests \\
-Direct GPU doorbells & Immediate launch submission directly from the owner loop \\
-Physical memory layout & Direct Image physical mapping for weight loading \\
-Polled NVMe queues & Direct block extent storage reads into physical memory \\
-CPU address waits & Low power idle waits on hardware completion memory words \\
-\bottomrule
-\end{tabular}
-\end{table}
+Because the kernel substrate owns the GPU MMU and device queues directly in ring 0, model aware placement and scheduling drive ten hardware mechanisms without driver ioctls or interrupts (Goal 1): GPU 2~MiB large pages (shrinking multi GiB weight and KV TLB footprint), replayable page faults (demand placing KV extents and cold objects on first touch), hardware access counters (tracking KV and expert heat), direct Image physical mappings, direct GPU doorbells, independent copy engines (overlapping asynchronous DMA with compute), device semaphores, runlist priorities (preempting background work for latency sensitive requests), polled NVMe queues for direct storage reads, and low power CPU address waits on completion words.
+% 由于内核基座在 ring 0 直接掌管 GPU MMU 与设备队列，模型感知的放置与调度无需驱动 ioctl 或中断即可直驱十项硬件机制（目标 1）：GPU 2~MiB 大页（缩减多 GiB 权重与 KV 的 TLB 足迹）、可重放页故障（首次触达按需放置 KV 区间与冷对象）、硬件访问计数器（追踪 KV 与专家热度）、直接镜像物理映射、直接 GPU 门铃、独立拷贝引擎（使异步 DMA 与计算重叠）、设备信号量、运行列表优先级（为延迟敏感请求抢占后台任务）、直读物理内存的轮询 NVMe 队列以及在完成字上低功耗等待的 CPU 地址休眠。
 
 To match distinct tensor lifetimes without blind page fault thrashing, \sys{} exposes two complementary hardware memory pipelines to the global memory manager (\S\ref{sec:impl}).
 % 为适配不同张量生命周期且避免盲目页故障抖动，\sys{} 向全局内存管理器暴露两条互补的硬件内存流水线（\S\ref{sec:impl}）。
@@ -132,30 +107,10 @@ Direct hardware control provides fast mechanisms, but embedding scheduling and t
 % \sys{} 因此在基座机制与服务策略之间强制实行严格分离。
 Between Steps, the polling owner invokes pluggable Step Policies implemented as stateless pure functions over a narrow typed policy application binary interface (ABI).
 % 在相邻 Step 之间，轮询主控核通过窄类型策略应用程序二进制接口（ABI）调用以无状态纯函数实现的可插拔 Step 策略。
-Each policy reads a read-only snapshot of global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact declarative decision tables summarized in Table~\ref{tab:policy_abi}.
-% 每项策略读取包含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出的全局硬件与负载只读遥测快照，并输出表~\ref{tab:policy_abi} 总结的紧凑声明式决策表。
+Each policy reads a read-only snapshot of global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact declarative decision tables across five planes: residency (active, wake, and park Instance targets), admission (deadline ordered request admission and KV leases), step budget (per Step prefill, decode, and MTP draft row budgets), memory tiering (hot VRAM promotion and cold RAM retention), and queue priority (compute and copy runlist priority levels).
+% 每项策略读取包含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出的全局硬件与负载只读遥测快照，并在五个决策平面输出紧凑声明式决策表：驻留（活跃、唤醒与停放实例目标）、准入（按截止期排序的请求准入与 KV 租约）、步预算（每步预填充、解码与 MTP 草稿行预算）、内存分层（热显存提升与冷主机内存留存）与队列优先级（计算与拷贝运行列表优先级）。
 Substrate mechanisms execute those tables mechanically, making policies lock free, offline testable, and hot swappable without touching kernel code.
 % 基座机制严格按表机械执行，使策略无锁、可离线测试且无需改动内核代码即可热替换。
-
-\begin{table}[t]
-\centering
-\caption{Stateless Step Policy contract separating pluggable serving decisions from the reusable \sys{} kernel substrate.}
-% 将可插拔服务决策与可复用 \sys{} 内核基座解耦的无状态 Step 策略契约。
-\label{tab:policy_abi}
-\footnotesize
-\setlength{\tabcolsep}{3.0pt}
-\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}p{2.70cm} >{\raggedright\arraybackslash}p{3.00cm} @{}}
-\toprule
-\textbf{Decision Plane} & \textbf{Telemetry Inputs} & \textbf{Emitted Decision Table} \\
-\midrule
-Residency & Model queues, VRAM headroom, park state & Active, wake, and park Instance targets \\
-Admission & Request deadlines, prefix match lengths & Ordered request admission and KV leases \\
-Step Budget & Active rows, MTP frontier, phase mix & Per Step prefill, decode, and draft budgets \\
-Memory Tiering & Access counters, MoE router counts & Hot VRAM promotion and cold RAM retention \\
-Queue Priority & Urgent TTFT deadlines, background DMA & Compute and copy runlist priority levels \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 Two tier scheduling coordinates global multi model contention and per Step execution through this single contract.
 % 两级调度通过这一统一契约同时协调全局多模型竞争与每步执行。

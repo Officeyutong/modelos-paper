@@ -27,7 +27,7 @@ Every run passes correctness verification across 1,093 Rust unit tests (covering
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.68\columnwidth]{figures/fig_rq1_cold.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq1_cold.pdf}
 \caption{Cold start from VM launch to first token (log scale) across 0.6B (including CRIU memfd upper bound), 27B, and Flash.}
 % 对数坐标下 0.6B（含 CRIU memfd 上界）、27B 与 Flash 从虚拟机启动到首词的冷启动延迟。
 \label{fig:rq1_cold}
@@ -35,7 +35,7 @@ Every run passes correctness verification across 1,093 Rust unit tests (covering
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.67\columnwidth]{figures/fig_rq1_switch.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq1_switch.pdf}
 \caption{0.6B companion disk activation beside Flash (vs CRIU and vLLM Sleep), 27B park/wake, and Flash park/wake (log scale).}
 % 对数坐标下 0.6B 与 Flash 共存盘激活（对比 CRIU 与 vLLM Sleep）、27B 停放/唤醒与 Flash 停放/唤醒延迟。
 \label{fig:rq1_switch}
@@ -73,7 +73,7 @@ Waking takes 997.5--1,089.7~ms (646.4--700.6~ms DMA at 30--33~GB/s): prewoken ne
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.67\columnwidth]{figures/fig_rq2_slo.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq2_slo.pdf}
 \caption{Global multi model serving on one 32~GiB GPU: (a)~oversubscribed 6M (34.9~GiB $>$ 32~GiB) bursty ($N{=}300$, 6/6 models served) and continuous overload ($N{=}1{,}800$) SLO attainment, and (b)~median TTFT across 6M and 178 request bursts.}
 % 单张 32~GiB GPU 上的全局多模型服务：（a）超显存 6M（34.9~GiB $>$ 32~GiB）分时突发（$N{=}300$，6/6 模型全部服务）与持续过载（$N{=}1{,}800$）SLO 达成率，（b）6M 与 178 笔突发的中位 TTFT。
 \label{fig:rq2_slo}
@@ -126,7 +126,7 @@ On 178 request bursts, \sys{} serves four 0.6B instances (\texttt{qwen4}) with 1
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.68\columnwidth]{figures/fig_rq3_ablation.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq3_ablation.pdf}
 \caption{27B hardware mechanism ablation (log scale): 2~MiB pages (2.56$\times$/1.39$\times$), replayable page faults (+2.4~ms vs premapped, 36.2$\times$ vs eager), and async copy overlap (1.60$\times$).}
 % 27B 硬件机制消融（对数坐标）：2~MiB 大页（2.56/1.39 倍）、可重放页故障（较预映射仅 +2.4~ms、较急切预分配快 36.2 倍）与异步拷贝重叠（1.60 倍）。
 \label{fig:rq3_mech}
@@ -191,7 +191,7 @@ Per step pure function hooks run in 240~ns (\texttt{plan(32)}), 108~ns (\texttt{
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.67\columnwidth]{figures/fig_rq4_tpot.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq4_tpot.pdf}
 \caption{Single model efficiency: (a)~0.6B 64 input token E2E, 0.6B b=128, and 27B 20K agent TPOT (log scale), and (b)~batch 16 throughput on 8B and 27B.}
 % 单模型性能：（a）对数坐标下 0.6B 64 输入 token 端到端、0.6B 128 并发与 27B 20K 智能体 TPOT，（b）8B 与 27B 的 16 并发吞吐。
 \label{fig:rq4_tpot}
@@ -199,7 +199,7 @@ Per step pure function hooks run in 240~ns (\texttt{plan(32)}), 108~ns (\texttt{
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.68\columnwidth]{figures/fig_rq4_footprint.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_rq4_footprint.pdf}
 \caption{Runtime footprint: single GPU 27B context (left, 3.05$\times$ vs SGLang) and kernel text with 0 interrupts (right, 3.75$\times$ core / 4.94$\times$ stack).}
 % 运行时足迹：左图单卡 27B 最大上下文（较 SGLang 扩 3.05 倍），右图 0 中断内核代码段（较核心小 3.75 倍、较含驱动栈小 4.94 倍）。
 \label{fig:rq4_footprint}

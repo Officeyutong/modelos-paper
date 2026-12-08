@@ -9,8 +9,8 @@ We evaluate our four design goals (\S\ref{sec:design}) across four questions: co
 % 实验设置与正确性校验。
 All experiments run on x86-64 hosts (24 core Intel Core Ultra 9 285K, Crucial T710 2~TB PCIe Gen5 NVMe SSD, 32~GiB NVIDIA GeForce RTX~5090; 128~GiB primary host for main serving runs and 64~GiB lab host for mechanism ablations, tool gap, and colocation runs) using KVM VFIO passthrough (QEMU 10.0.13, Linux 7.3, CUDA 13.0) inside an identical 32~GiB virtual machine (VM) with four dedicated CPU cores.
 % 所有实验均在 x86-64 主机（24 核 Intel Core Ultra 9 285K、Crucial T710 2~TB PCIe Gen5 NVMe SSD、32~GiB RTX~5090；主服务测试用 128~GiB 主测机，机制消融、工具停顿与混部用 64~GiB lab 机）上经 KVM VFIO 直通（QEMU 10.0.13、Linux 7.3、CUDA 13.0）运行于配四核专用 CPU 的相同 32~GiB 客户机虚拟机（VM）中。
-We evaluate Qwen3.5-27B (NVFP4 with MTP), bfloat16 (BF16) Qwen3-0.6B, Qwen3-8B, and Qwen3Guard 8B~\cite{zhao2025qwen3guard}, and oversubscribed 512 expert Qwen3.8-Flash (3 bit quantized \texttt{IQ3\_S}, 83.6~GB) across cold starts, park/wake switches, multi turn \texttt{SWE-smith}~\cite{yang2025swesmith} coding agent sessions, six model (6M) oversubscribed traces, 178 request bursts, ShareGPT~\cite{sharegpt} conversational prompts, short end-to-end (E2E) requests, and colocation.
-% 我们在一致精度下评估 Qwen3.5-27B（NVFP4 含 MTP）、bfloat16（BF16）Qwen3-0.6B、Qwen3-8B 与 Qwen3Guard 8B 及超显存 512 专家 Qwen3.8-Flash（3 位量化 \texttt{IQ3\_S}，83.6~GB），覆盖冷启动、停放唤醒切换、\texttt{SWE-smith} 多轮编码智能体会话、六模型（6M）超显存轨迹、178 笔突发、ShareGPT 对话提示、端到端（E2E）短请求与混部。
+We evaluate Qwen3.5-27B (NVFP4 with MTP), bfloat16 (BF16) Qwen3-0.6B, Qwen3-8B, and Qwen3Guard 8B~\cite{zhao2025qwen3guard}, and oversubscribed 512 expert Qwen3.8-Flash-Next (3 bit quantized \texttt{IQ3\_S}, 83.6~GB) across cold starts, park/wake switches, multi turn \texttt{SWE-smith}~\cite{yang2025swesmith} coding agent sessions, six model (6M) oversubscribed traces, 178 request bursts, ShareGPT~\cite{sharegpt} conversational prompts, short end-to-end (E2E) requests, and colocation.
+% 我们在一致精度下评估 Qwen3.5-27B（NVFP4 含 MTP）、bfloat16（BF16）Qwen3-0.6B、Qwen3-8B 与 Qwen3Guard 8B 及超显存 512 专家 Qwen3.8-Flash-Next（3 位量化 \texttt{IQ3\_S}，83.6~GB），覆盖冷启动、停放唤醒切换、\texttt{SWE-smith} 多轮编码智能体会话、六模型（6M）超显存轨迹、178 笔突发、ShareGPT 对话提示、端到端（E2E）短请求与混部。
 One compiled HTTP/SSE client drives \sys{} alongside vLLM 0.30/0.32~\cite{kwon2023vllm}, SGLang 0.5.23~\cite{zheng2024sglang}, Strata 0.1.45~\cite{strata2026}, llama.cpp~\cite{llamacpp}, CRIU 4.2.1~\cite{criu}, kvcached (Prism)~\cite{kvcached}, ServerlessLLM (SLLM)~\cite{fu2024serverlessllm}, LithOS~\cite{coppock2025lithos}, XSched~\cite{shen2025xsched}, fixed placement \sys{}, and our four mode same Model Image Linux adapter.
 % 同一编译型 HTTP/SSE 客户端驱动 \sys{} 对照 vLLM 0.30/0.32、SGLang 0.5.23、Strata 0.1.45、llama.cpp、CRIU 4.2.1、kvcached（Prism）、ServerlessLLM（SLLM）、LithOS、XSched、固定放置 \sys{} 与四模式同 Model Image Linux 适配层。
 Correctness checks cover 1,093 Rust unit tests (page tables, relocation, KV eviction, and Gated DeltaNet (GDN) state), zero token mismatch on cold starts, bit identical output token IDs on the 48K same Model Image run, and coherent text or code verification across multi model and agent traces.
@@ -41,8 +41,8 @@ On Qwen3-0.6B ($n{=}5$ per system), \sys{} reaches first token in 7.00~s from VM
 % 在 Qwen3-0.6B（各系统 $n{=}5$）上，\sys{} 从虚拟机启动至首词耗时 7.00~s（内核恢复 3.33~s；后续七批复测 7.48--7.85~s），较磁盘 CRIU 4.2.1 快 4.08 倍、较内存 \texttt{memfd} 预分配 CRIU 快 3.19 倍、较 SGLang 快 8.38 倍、较原生 SLLM 快 10.4 倍。
 Because fixed VM and GPU firmware initialization dominates \sys{} boot, scaling weights 45$\times$ to Qwen3.5-27B adds only 2.46~s (9.46~s total, 5.81~s resume across twelve repeats), beating llama.cpp by 3.83$\times$ and cold vLLM by 71.7$\times$ (where cold compilation and 335 CUDA graphs dominate beyond 38.5~s of weight loading).
 % 由于一次性虚拟机与 GPU 固件初始化占主导，权重放大 45 倍至 Qwen3.5-27B 总启动仅增 2.46~s（十二批复测总计 9.46~s、恢复 5.81~s），较 llama.cpp 快 3.83 倍、较冷启动 vLLM 快 71.7 倍（vLLM 在 38.5~s 权重加载之外由冷编译与 335 张 CUDA 图主导）。
-Even on 83.6~GB Qwen3.8-Flash, \sys{} reaches first token in 20.24~s (16.51~s resume), 1.57$\times$ faster than Strata and 2.51$\times$ faster than llama.cpp.
-% 即便在 83.6~GB Qwen3.8-Flash 上，\sys{} 也在 20.24~s（恢复 16.51~s）输出首词，较 Strata 快 1.57 倍、较 llama.cpp 快 2.51 倍。
+Even on 83.6~GB Qwen3.8-Flash-Next, \sys{} reaches first token in 20.24~s (16.51~s resume), 1.57$\times$ faster than Strata and 2.51$\times$ faster than llama.cpp.
+% 即便在 83.6~GB Qwen3.8-Flash-Next 上，\sys{} 也在 20.24~s（恢复 16.51~s）输出首词，较 Strata 快 1.57 倍、较 llama.cpp 快 2.51 倍。
 These results show that bypassing Linux boot, VFS, and graph capture collapses per model startup to raw NVMe streaming plus one fixed firmware bring up.
 % 上述结果表明，绕过 Linux 引导、VFS 与图捕获可将每模型启动压低至纯 NVMe 流式加载叠加一次性固件拉起。
 
@@ -142,8 +142,8 @@ Third, on within capacity 178 request bursts, \sys{} serves four 0.6B instances 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq3_moe.pdf}
-\caption{Oversubscribed 512 expert Qwen3.8-Flash + 0.6B colocated serving: swapping Step Policy (\texttt{static} to \texttt{strata}) on the unchanged kernel vs Linux Strata + vLLM across (a)~Flash decode throughput (GPU hit rate in parentheses) and (b)~colocated TTFT.}
-% 超显存 512 专家 Qwen3.8-Flash + 0.6B 混部服务：未改内核切换 Step 策略（\texttt{static} 至 \texttt{strata}）对比 Linux Strata + vLLM 的（a）Flash 解码吞吐（括号内为 GPU 命中率）与（b）混部 TTFT。
+\caption{Oversubscribed 512 expert Qwen3.8-Flash-Next + 0.6B colocated serving: swapping Step Policy (\texttt{static} to \texttt{strata}) on the unchanged kernel vs Linux Strata + vLLM across (a)~Flash decode throughput (GPU hit rate in parentheses) and (b)~colocated TTFT.}
+% 超显存 512 专家 Qwen3.8-Flash-Next + 0.6B 混部服务：未改内核切换 Step 策略（\texttt{static} 至 \texttt{strata}）对比 Linux Strata + vLLM 的（a）Flash 解码吞吐（括号内为 GPU 命中率）与（b）混部 TTFT。
 \label{fig:rq3_moe}
 \end{figure}
 
@@ -171,8 +171,8 @@ To verify Goal 3, we measure both the call overhead of external ELF Step Policie
 % 为验证目标 3，我们同时测量外部 ELF Step 策略的调用开销，以及在未修改内核上热替换策略的端到端效果。
 On the 285K host ($n{=}100$ loads, $n{=}10{,}000$ calls), opening the 907 line default Step Policy ELF object takes 1.39~$\mu$s (27.2~$\mu$s init), and per step hooks take 14--240~ns across 4 routes, 32 queued requests, and 64 placement slots (3.41~$\mu$s for 48 layer $\times$ 128 slot MoE expert joining, $<$0.04\% of a decode step).
 % 在 285K 主机上（$n{=}100$ 次加载、$n{=}10{,}000$ 次调用），打开 907 行默认 Step 策略 ELF 对象仅需 1.39~$\mu$s（初始化 27.2~$\mu$s），覆盖 4 路由、32 排队请求与 64 放置槽的单步钩子耗时 14--240~ns（48 层 $\times$ 128 槽 MoE 专家归并为 3.41~$\mu$s，不足解码步的 0.04\%）。
-Figure~\ref{fig:rq3_moe} shows that swapping only the Qwen3.8-Flash placement policy from \texttt{static} to \texttt{strata} on the unchanged kernel raises GPU expert hit rate from 76.4\% to 94.3\% (3,572 tier promotions), speeding up Flash TTFT 1.64$\times$ and decode 1.38$\times$.
-% 图~\ref{fig:rq3_moe} 显示，在未修改内核上仅将 Qwen3.8-Flash 放置策略从 \texttt{static} 换为 \texttt{strata}，即可将 GPU 专家命中率从 76.4\% 提至 94.3\%（3,572 次提升），使 Flash TTFT 提速 1.64 倍、解码提速 1.38 倍。
+In Figure~\ref{fig:rq3_moe}, swapping only the Qwen3.8-Flash-Next placement policy from \texttt{static} to \texttt{strata} on the unchanged kernel raises GPU expert hit rate from 76.4\% to 94.3\% (3,572 tier promotions), speeding up Flash TTFT 1.64$\times$ and decode 1.38$\times$.
+% 图~\ref{fig:rq3_moe} 显示，在未修改内核上仅将 Qwen3.8-Flash-Next 放置策略从 \texttt{static} 换为 \texttt{strata}，即可将 GPU 专家命中率从 76.4\% 提至 94.3\%（3,572 次提升），使 Flash TTFT 提速 1.64 倍、解码提速 1.38 倍。
 This higher GPU hit rate frees the four shared CPU cores from expert fallback, cutting colocated 0.6B TTFT 4.3$\times$ (31.1 to 7.2~ms) and proving complex MoE tiering reduces to a swappable stateless policy.
 % 更高的 GPU 命中率释放了四个共享 CPU 核上的专家回退压力，使混部 0.6B TTFT 降 4.3 倍（31.1 至 7.2~ms），证明复杂 MoE 分层可收敛为可热替换的无状态策略。
 
@@ -198,7 +198,7 @@ This higher GPU hit rate frees the four shared CPU cores from expert fallback, c
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_rq4_footprint.pdf}
-\caption{Runtime footprint: (a)~maximum single GPU 27B context (3.05$\times$ vs SGLang) and (b)~kernel text with 0 interrupts (3.75$\times$ core / 4.94$\times$ stack).}
+\caption{Footprint: (a)~max single GPU 27B context (3.05$\times$ vs SGLang) and (b)~kernel text (3.75$\times$ core / 4.94$\times$ stack).}
 % 运行时足迹：（a）单卡 27B 最大上下文（较 SGLang 扩 3.05 倍），（b）0 中断内核代码段（较核心小 3.75 倍、较含驱动栈小 4.94 倍）。
 \label{fig:rq4_footprint}
 \end{figure}
@@ -211,9 +211,9 @@ On long 20K multi turn agent traces, \sys{} sustains 9.86--9.93~ms 27B decode TP
 % 在 20K 长多轮智能体轨迹上，\sys{} 保持 9.86--9.93~ms 的 27B 解码 TPOT（较 SGLang MTP 的 18.21~ms 快 1.85 倍）。
 At compute bound batch 16 (Figure~\ref{fig:rq4_tpot}(b)), \sys{} runs unmodified captured kernels 1.19$\times$ faster than llama.cpp on 8B and 5.24$\times$ faster than SGLang MTP on 27B (whose batch 16 TTFT spikes to 13.5~s), reaching 84--85\% of vLLM/SGLang peak throughput (residual gap from padded static capture shapes) while delivering lower 128 token 27B TTFT (56 vs 80--87~ms).
 % 在计算密集的 16 并发上（图~\ref{fig:rq4_tpot}(b)），\sys{} 运行未修改捕获算子于 8B 较 llama.cpp 快 1.19 倍、于 27B 较 SGLang MTP（其 16 并发 TTFT 飙至 13.5~s）快 5.24 倍，达 vLLM/SGLang 峰值吞吐的 84--85\%（剩余差距源于填充静态捕获形状），且 128 token 27B TTFT 更低（56 对 80--87~ms）。
-On oversubscribed 512 expert Qwen3.8-Flash colocated with 0.6B (Figure~\ref{fig:rq3_moe}), \sys{} beats Linux Strata + vLLM by 1.75$\times$ on Flash decode (118.4 vs 67.5~tokens/s; standalone ShareGPT reaches 133.7~tokens/s / 438.7~ms TTFT), 1.67$\times$ on Flash TTFT, and 7.3$\times$ on 0.6B TTFT.
-% 在超显存 512 专家 Qwen3.8-Flash 与 0.6B 混部上（图~\ref{fig:rq3_moe}），\sys{} 较 Linux Strata + vLLM 将 Flash 解码提速 1.75 倍（118.4 对 67.5~tokens/s；ShareGPT 单独运行达 133.7~tokens/s / 438.7~ms TTFT）、Flash TTFT 提速 1.67 倍、0.6B TTFT 提速 7.3 倍。
-Even though Strata achieves a slightly higher decode GPU hit rate (95.1\% vs 94.3\% in \sys{}), elastic global VRAM expands Flash's expert pool from 19.4 to 22.6~GiB while single kernel polling removes cross process CPU contention and driver staging on the four core VM.
+On Qwen3.8-Flash-Next colocated with 0.6B (Figure~\ref{fig:rq3_moe}), \sys{} beats Linux Strata + vLLM by 1.75$\times$ on Flash decode (118.4 vs 67.5~tokens/s; standalone ShareGPT reaches 133.7~tokens/s / 438.7~ms TTFT), 1.67$\times$ on Flash TTFT, and 7.3$\times$ on 0.6B TTFT.
+% 在 Qwen3.8-Flash-Next 与 0.6B 混部上（图~\ref{fig:rq3_moe}），\sys{} 较 Linux Strata + vLLM 将 Flash 解码提速 1.75 倍（118.4 对 67.5~tokens/s；ShareGPT 单独运行达 133.7~tokens/s / 438.7~ms TTFT）、Flash TTFT 提速 1.67 倍、0.6B TTFT 提速 7.3 倍。
+Although Strata's decode GPU hit rate is slightly higher (95.1\% vs 94.3\%), elastic global VRAM expands Flash's expert pool from 19.4 to 22.6~GiB while single kernel polling removes cross process CPU contention and driver staging on the four core VM.
 % 尽管 Strata 的解码 GPU 命中率略高（95.1\% 对 \sys{} 的 94.3\%），但弹性全局显存将 Flash 专家池从 19.4 扩至 22.6~GiB，同时单一内核轮询消除了四核 VM 上的跨进程 CPU 争抢与驱动暂存开销。
 
 \paragraph{Same Model Image Linux driver attribution.}

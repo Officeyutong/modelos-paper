@@ -63,7 +63,7 @@ Only clear LLM clichés / empty hype words (normal systems prose like `leverage`
 - **Em-dashes (`---`, `—`, `–`)**: **BANNED (0 tolerance)**.
 - **En-dashes (`--`)**: Allowed **only** for numeric ranges (e.g., `59.6--65.9~ms`).
 - **Single hyphens (`-`) in prose**: **Whitelist-only**. Every hyphenated word outside LaTeX commands, labels/citations, TikZ code, and `\texttt{...}` must belong to:
-  1. **Proper nouns / model & arch IDs**: `Qwen3-0.6B`, `Qwen3-8B`, `Qwen3.5-27B`, `Qwen3.8-Flash`, `x86-64`, `Sarathi-Serve`, `usenix-2020-09`.
+  1. **Proper nouns / model & arch IDs**: `Qwen3-0.6B`, `Qwen3-8B`, `Qwen3.5-27B`, `Qwen3.8-Flash-Next`, `x86-64`, `Sarathi-Serve`, `usenix-2020-09`.
   2. **Minimal standard compounds** (hard budget `<= 8` unique terms across the entire paper): `first-class`, `end-to-end`, `real-time`, `zero-copy`, `open-source`, `read-only`, `fine-grained`, `coarse-grained`.
 - Any unapproved/coined hyphenated word (e.g., `update-lived`) is an **ERROR**.
 

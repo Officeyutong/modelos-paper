@@ -23,8 +23,8 @@ Dense transformers such as Qwen3-0.6B and Qwen3-8B~\cite{yang2025qwen3} activate
 % Qwen3-0.6B 与 Qwen3-8B 等稠密 Transformer 在每个 token 上都会激活全部权重矩阵。
 Hybrid recurrent attention models such as Qwen3.5-27B~\cite{qwen2026qwen35} combine Gated DeltaNet~\cite{yang2025gateddeltanet} linear recurrence layers with full attention layers, maintaining both fixed size recurrent state and growing KV cache blocks.
 % Qwen3.5-27B 等混合循环注意力模型将 Gated DeltaNet 线性循环层与全注意力层结合，同时维护固定大小的循环状态与持续增长的 KV 缓存块。
-Sparse MoE models such as Qwen3.8-Flash~\cite{qwen2026qwen38flash} route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
-% Qwen3.8-Flash 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集，其总权重超出单卡显存，因此将冷专家存放在主机内存或 NVMe 中，再将活跃专家流式迁入显存或在 CPU 核上计算冷专家。
+Sparse MoE models such as Qwen3.8-Flash-Next~\cite{qwen2026qwen38flash} route each token through a small subset of hundreds of expert feed forward networks whose total weights exceed single GPU VRAM, storing cold experts in host RAM or NVMe and either streaming active experts into VRAM or evaluating cold experts on CPU cores.
+% Qwen3.8-Flash-Next 等稀疏 MoE 模型将每个 token 路由至数百个专家前馈网络中的极小子集，其总权重超出单卡显存，因此将冷专家存放在主机内存或 NVMe 中，再将活跃专家流式迁入显存或在 CPU 核上计算冷专家。
 Across inference workloads, runtime state decomposes into typed memory objects: model weights, KV cache blocks, reusable prompt prefix snapshots, MoE expert slabs, and activation scratch buffers.
 % 横跨推理负载，运行时状态可清晰分解为带类型的内存对象：模型权重、KV 缓存块、可复用提示前缀快照、MoE 专家分片与激活暂存缓冲区。
 
@@ -198,8 +198,8 @@ Every cold start or model switch traverses the virtual file system (VFS), the Li
 % 每次冷启动或模型切换都要穿越虚拟文件系统（VFS）、Linux 页缓存、锁页主机暂存缓冲区、GPU 分配器初始化与图捕获流程。
 In our characterization (\S\ref{sec:eval}), cold starting even a 0.6B model takes 28.5--72.9~s across CRIU~\cite{criu}, SGLang, and ServerlessLLM~\cite{fu2024serverlessllm}.
 % 在我们的特征测量（\S\ref{sec:eval}）中，冷启动哪怕一个 0.6B 模型在 CRIU、SGLang 与 ServerlessLLM 中也需 28.5--72.9~s。
-At larger scales, Qwen3.5-27B cold start stretches to 36.2~s in llama.cpp~\cite{llamacpp} and 678.5~s in vLLM (including 38.5~s weight loading and 335 CUDA graphs consuming 180.4~MiB), while Qwen3.8-Flash takes 31.8~s in Strata~\cite{strata2026} and 50.7~s in llama.cpp.
-% 在更大规模上，Qwen3.5-27B 冷启动在 llama.cpp 中拉长至 36.2~s、在 vLLM 中达 678.5~s（仅权重加载即占 38.5~s 并捕获 335 张共占 180.4~MiB 的 CUDA 图），而 Qwen3.8-Flash 在 Strata 与 llama.cpp 中分别耗时 31.8~s 与 50.7~s。
+At larger scales, Qwen3.5-27B cold start stretches to 36.2~s in llama.cpp~\cite{llamacpp} and 678.5~s in vLLM (including 38.5~s weight loading and 335 CUDA graphs consuming 180.4~MiB), while Qwen3.8-Flash-Next takes 31.8~s in Strata~\cite{strata2026} and 50.7~s in llama.cpp.
+% 在更大规模上，Qwen3.5-27B 冷启动在 llama.cpp 中拉长至 36.2~s、在 vLLM 中达 678.5~s（仅权重加载即占 38.5~s 并捕获 335 张共占 180.4~MiB 的 CUDA 图），而 Qwen3.8-Flash-Next 在 Strata 与 llama.cpp 中分别耗时 31.8~s 与 50.7~s。
 Native C++ engines still spend tens of seconds because captured command buffers embed fixed process virtual addresses, so parking a model or changing placement forces graph recapture or fragile user space graph caches.
 % 原生 C++ 引擎仍需数十秒，因为捕获的命令缓冲区将固定进程虚拟地址直接写入其中，导致停放模型或变更放置必须重录图或依赖脆弱的用户态图缓存。
 Sleep modes such as vLLM Sleep Level 1 and Level 2 shorten restart inside one process, yet stay inside single process CUDA contexts that still pin 0.93~GiB of VRAM and 4.32--6.52~GB of host RAM even for Qwen3-0.6B and cannot share scratch arenas or KV slabs globally.

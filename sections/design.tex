@@ -115,8 +115,8 @@ CPU address waits & Low power idle waits on hardware completion memory words \\
 
 To match distinct tensor lifetimes without blind page fault thrashing, \sys{} exposes two complementary hardware memory pipelines to the global memory manager (\S\ref{sec:impl}).
 % 为适配不同张量生命周期且避免盲目页故障抖动，\sys{} 向全局内存管理器暴露两条互补的硬件内存流水线（\S\ref{sec:impl}）。
-First, for append only KV tail blocks, \sys{} uses replayable page faults for zero-copy first touch placement: physical 2~MiB VRAM frames allocate lazily only when a Step writes into an unmapped KV tail extent (reclaiming idle prefix snapshots under pressure), followed by batched TLB invalidation and fault replay with no initialization DMA because attention reads only rows written by prior Steps.
-% 首先，针对追加写 KV 尾块，\sys{} 利用可重放页故障实现零拷贝首次触达放置：仅在 Step 写入未映射 KV 尾区间时才按需分配 2~MiB 物理显存帧（承压时优先回收空闲前缀快照），随后批量刷新 TLB 并重放故障，且因注意力仅读取先前 Step 写入的行而无需初始化 DMA。
+First, for append only KV tail blocks, \sys{} uses replayable page faults for zero-copy first touch placement: physical 2~MiB VRAM frames allocate lazily only when a Step writes into an unmapped KV tail extent (with active Steps backed by admission frame reserves or reclaimable idle prefix snapshots), followed by batched TLB invalidation and fault replay with no initialization DMA because attention masks strictly bound reads to written token positions across prefill, decode, and speculative steps.
+% 首先，针对追加写 KV 尾块，\sys{} 利用可重放页故障实现零拷贝首次触达放置：仅在 Step 写入未映射 KV 尾区间时才按需分配 2~MiB 物理显存帧（活跃 Step 由准入帧预留或可回收空闲前缀快照兜底），随后批量刷新 TLB 并重放故障，且因注意力掩码在预填充、解码与投机步中严格将读取限定在已写入 token 位置而无需初始化 DMA。
 Second, for hot and cold tiering across VRAM, host RAM, and NVMe, hardware GPU access counters provide fine-grained object heat telemetry; between Steps, policies use this telemetry to rank idle Instances for parking and to trigger asynchronous copy engine migration paired with atomic GPU page table remapping.
 % 其次，针对显存、主机内存与 NVMe 间的冷热分层，硬件 GPU 访问计数器提供细粒度对象热度遥测；在 Step 间隙，策略依据该遥测排序待停放空闲实例，并触发异步拷贝引擎迁移与原子 GPU 页表重映射。
 Uniting physical ownership with Model Object semantics eliminates cross layer staging copies and enables elastic cross model VRAM sharing (Goals 1 and 2).
@@ -172,11 +172,11 @@ Because the Step engine, Relocatable Canonical Programs, and global memory manag
 
 Running serving logic and unmodified GPU operators in ring 0 targets a single trust domain per dedicated AI host (analogous to IX~\cite{belay2014ix}, Singularity~\cite{hunt2007singularity}, and Junction~\cite{fried2024junction}), where an operator deploys vetted Model Images and signed Step Policies.
 % 在 ring 0 内运行服务逻辑与未修改 GPU 算子面向每台专用 AI 主机上的单一信任域（类比 IX、Singularity 与 Junction），由运维方部署经审计的 Model Image 与签名 Step 策略。
-Unlike arbitrary programs, model serving executes a fixed compute graph over vetted GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} meet Goal 4 via three clear boundaries without claiming hardware sandboxing of malicious native code.
-% 与任意程序不同，模型服务在经审计的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界达成目标 4，且不夸大对恶意原生二进制的硬件沙箱防护。
+Unlike arbitrary programs, model serving executes a fixed compute graph over vetted GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} enforce Goal 4 through three explicit boundaries.
+% 与任意程序不同，模型服务在经审计的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界落实目标 4。
 
-First, load time verification checks Model Image structure, operator digests, relocation tables, and declared tensor extents over operator vetted GPU binaries and signed policy objects, fixing host control flow and host side buffer bounds so corrupted passive weights stay within checked extents, while memory safe Rust and a pointer free typed policy ABI eliminate host pointer bugs in serving interfaces under the same trusted binary model as dedicated Linux GPU clusters.
-% 首先，加载期校验在运维方审计的 GPU 二进制与签名策略对象之上核验镜像结构、算子摘要、重定位表与声明张量边界，锁定主机控制流与主机侧缓冲范围，使损坏的被动权重停留在受检边界内，而内存安全 Rust 与无指针类型策略 ABI 在与专用 Linux GPU 集群相同的可信二进制模型下消除服务接口中的主机指针缺陷。
+First, load time verification checks Model Image structure, operator digests, relocation tables, and declared tensor extents over operator vetted GPU binaries and signed policy objects, fixing host control flow and host buffer bounds while memory safe Rust and a pointer free typed policy ABI eliminate host pointer bugs across serving interfaces.
+% 首先，加载期校验在运维方审计的 GPU 二进制与签名策略对象之上核验镜像结构、算子摘要、重定位表与声明张量边界，锁定主机控制流与主机缓冲范围，同时由内存安全 Rust 与无指针类型策略 ABI 消除服务接口中的主机指针缺陷。
 Second, direct GPU page table ownership enforces per Instance resource boundaries via disjoint GPU virtual address ranges, VRAM and host RAM ledger quotas, credit bounded queue submission, deterministic mapping teardown on park or release, and hardware fault trapping.
 % 其次，直接掌控 GPU 页表通过互不重叠的 GPU 虚拟地址区间、显存与主机内存账本配额、带信用限额的队列提交、停放或释放时的确定性页表拆除以及硬件故障捕获来执行每实例资源边界。
 Third, for mutually untrusted cloud tenants, \sys{} boots natively inside lightweight Kernel Virtual Machine (KVM) guests with Virtual Function I/O (VFIO) and input output memory management unit (IOMMU) passthrough, providing hardware isolated GPU and memory domains.

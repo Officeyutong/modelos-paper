@@ -209,7 +209,7 @@ def plot_rq2_slo():
     ax1.set_ylim(0, 142)
     ax1.set_yticks([0, 50, 100])
     ax1.set_ylabel("SLO (%)", fontsize=7.3)
-    ax1.set_title("(a) Beyond 32 GiB Wall: 6M Bursty & Overload (37.5 GB)",
+    ax1.set_title("(a) Beyond 32 GiB Wall: 6M Bursty & Overload (34.9 GiB)",
                   fontsize=7.2, fontweight="bold", color="#B30000", pad=2.5, loc="left")
     ax1.text(
         0.79, 0.96,

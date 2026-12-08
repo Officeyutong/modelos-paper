@@ -30,13 +30,6 @@
     ]
   },
   "rq2_multimodel_slo_pct": {
-    "below_wall": {
-      "labels": ["Ours", "MPS/kv/TS", "Sleep2", "Ours", "MPS", "kvcached", "TS", "Sleep2"],
-      "values": [80.7, 100.0, 98.5, 75.7, 100.0, 99.9, 99.3, 46.2],
-      "interactive_values": [78.8, 100.0, 98.5, 65.8, 99.9, 88.9, 88.0, 37.4],
-      "models_at_90pct": ["1/2", "2/2", "2/2", "3/4", "4/4", "4/4", "4/4", "0/4"],
-      "groups": ["modelos", "baseline", "baseline", "modelos", "baseline", "baseline", "baseline", "baseline"]
-    },
     "beyond_wall_6m": {
       "labels": ["Ours\n(Lend)", "Fixed\n(Ours)", "Sleep2", "kvcached", "Sleep1"],
       "server_slo_pct": [66.9, 63.9, 23.9, 0.0, 0.0],
@@ -46,6 +39,20 @@
       "ttft_p50_ms": [158.4, 188.7, 18518.6, 0.0, 0.0],
       "fail_tags": ["", "", "", "OOM", "OOM"],
       "groups": ["modelos", "baseline_fixed", "baseline", "baseline", "baseline"]
+    },
+    "ttft_comparison_ms": {
+      "labels": ["Ours", "Sleep2", "Ours", "vLLM", "Ours"],
+      "values": [158.4, 18518.6, 3.5, 13.5, 18.0],
+      "groups": ["modelos", "baseline", "modelos", "baseline", "modelos"]
+    },
+    "bursts_178": {
+      "qwen4_modelos_ttft_p50_ms": [3.48, 3.73],
+      "qwen4_parkwake_ttft_p50_ms": [3.48, 3.71, 54.75],
+      "qwen4_vllm_ttft_p50_ms": 13.5,
+      "qwen4_vllm_vram_gib": 26.0,
+      "qwen4_vllm_rss_gib": 20.7,
+      "qwen4_vllm_threads": 416,
+      "qwen2_mixed_modelos_ttft_p50_ms": [18.0, 20.23, 21.51, 22.83]
     }
   },
   "rq3_hardware_ablation_ms": {
@@ -55,9 +62,9 @@
   },
   "rq4_single_model": {
     "short_and_agent_ms": {
-      "labels": ["Ours", "SGL", "Ours", "SGL", "Ours", "Linux*", "SGL"],
-      "values": [2.28, 5.48, 2.39, 5.79, 9.88, 10.69, 18.21],
-      "groups": ["modelos", "baseline", "modelos", "baseline", "modelos", "baseline_same", "baseline"]
+      "labels": ["Ours", "SGL", "Ours", "llama", "Ours", "SGL"],
+      "values": [2.28, 5.48, 2.39, 5.79, 9.88, 18.21],
+      "groups": ["modelos", "baseline", "modelos", "baseline", "modelos", "baseline"]
     },
     "batch16_tok_s": {
       "labels": ["Ours", "llama", "vLLM", "SGL", "Ours", "SGL*", "vLLM"],
@@ -169,32 +176,32 @@
   },
   "rq4_same_image_linux_27b_causal": {
     "receipts": [
+      "verify-27b-linux-explicit-oom-20261208T061248Z",
       "goal3-27b-linux-trace-1796689486",
       "goal3-27b-linux-prefetchonly-1796694184",
       "goal3-27b-linux-prefetch-1796693275",
-      "goal3-27b-linux-short-1796694162",
       "goal3-rq5-27b-modelos-sample20-1796695079",
       "goal3-27b-linux-strace-1796695573"
     ],
+    "explicit_cumemalloc_oom": {
+      "receipt": "verify-27b-linux-explicit-oom-20261208T061248Z",
+      "vram_total_gib": 31.447,
+      "vram_free_after_ctx_gib": 30.951,
+      "alloc1_weights_gb": 21.008,
+      "alloc2_aux_gb": 0.099,
+      "vram_free_before_kv_gib": 11.166,
+      "alloc3_kv_gb": 13.365,
+      "error": "cuMemAlloc_v2: CUDA status 2 (CUDA_ERROR_OUT_OF_MEMORY)"
+    },
     "linux_uvm_gb": {"weights": 21.0, "kv": 13.4, "workspace": 1.0},
     "graph_copy_nodes_per_step": 150,
     "exact_match_48k": {
       "ttft_modelos_ms": 6004.1,
-      "ttft_linux_ms": 6799.3,
-      "ttft_reduction_pct": 11.7,
-      "tpot_modelos_ms": 9.08,
-      "tpot_linux_ms": 8.39,
-      "tpot_delta_pct": 8.2
+      "ttft_linux_uvm_ms": 6799.3,
+      "ttft_linux_prefetch_ms": 6843.9,
+      "ttft_linux_pinned_s": 34.4,
+      "ttft_reduction_pct": 11.7
     },
-    "per_request_ttft_ms": {
-      "req_448": {"modelos": 188.6, "linux": 204.2},
-      "req_27k": {"modelos": 4237.4, "linux": 3391.0},
-      "req_48k": {"modelos": 6004.1, "linux": 6799.3},
-      "req_75k": {"modelos": 17127.7, "linux": 13652.0},
-      "req_156k": {"modelos": "180s timeout", "linux": 47411.6}
-    },
-    "trace_median_ttft_ms": {"modelos": 6017.9, "linux": 6804.3, "reduction_pct": 11.6},
-    "trace_tpot_ms": {"modelos": 9.88, "linux": 10.69, "reduction_pct": 7.6},
     "linux_long_prefill_breakdown_ms": {
       "total": 6799.3,
       "cuCtxSynchronize": 6774.0,

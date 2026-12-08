@@ -13,8 +13,8 @@ Four OS design goals derived from our motivation (\S\ref{sec:motivation}) govern
   % \textbf{目标 2（弹性生命周期与全局复用）：}将模型启动、停放、唤醒及跨模型显存、主机内存与 NVMe 共享变为轻量且全局协同的操作系统原语，而非沉重进程或静态预留。
   \item \textbf{Goal 3 (Mechanism and policy separation):} expose reusable, model aware hardware mechanisms behind a narrow contract so diverse model architectures and serving heuristics evolve without modifying the kernel.
   % \textbf{目标 3（机制与策略分离）：}在窄契约之后暴露可复用的模型感知硬件机制，使多元模型架构与服务启发式无需修改内核即可独立演进。
-  \item \textbf{Goal 4 (Operator compatibility and safe containment):} reuse unmodified production GPU kernels with no operator rewrites while preserving kernel memory safety, per instance GPU boundaries, and hardware virtual machine isolation for untrusted multi tenancy.
-  % \textbf{目标 4（算子零重写兼容与安全隔离）：}无需重写算子即可直接复用未修改的生产 GPU 内核，同时保障内核内存安全、实例级 GPU 资源边界及多租户硬件虚拟机强隔离。
+  \item \textbf{Goal 4 (Operator compatibility and explicit trust boundaries):} reuse unmodified production GPU kernels with no operator rewrites while enforcing load time Image checks, Rust kernel memory safety, per Instance GPU resource accounting, and hardware virtual machine isolation for untrusted multi tenancy.
+  % \textbf{目标 4（算子零重写兼容与明确信任边界）：}无需重写算子即可直接复用未修改的生产 GPU 内核，同时在单一信任域内执行加载期镜像校验、Rust 内核内存安全、每实例 GPU 资源记账，并为互不信任的多租户提供硬件虚拟机隔离。
 \end{itemize}
 
 Meeting these four goals simultaneously creates two design tensions: achieving ring 0 efficiency and millisecond model switching (Goals 1 and 2) without rewriting compiled CUDA operators or losing containment (Goal 4), and uniting semantic visibility with direct hardware control (Goal 2) without hardcoding serving heuristics into the OS (Goal 3).
@@ -54,8 +54,8 @@ Together, these abstractions give the OS semantic visibility over every byte and
 
 Although these abstractions make model state visible to the kernel, achieving millisecond lifecycle switching without rewriting CUDA operators requires breaking the coupling between compiled GPU command streams and fixed virtual addresses.
 % 尽管上述抽象使模型状态对内核可见，但在不重写 CUDA 算子的前提下实现毫秒级生命周期切换，必须打破已编译 GPU 命令流与固定虚拟地址之间的耦合。
-User space engines spend tens to hundreds of seconds on cold start and switching because they treat activation as process creation paired with CUDA graph capture pinned to fixed addresses, and virtual memory remapping alone still leaves graphs confined to process scoped CUDA contexts and static reservations.
-% 用户态引擎在冷启动与切换上耗时数十至数百秒，因为它们将激活视作进程创建叠加绑定固定地址的 CUDA 图捕获，而仅靠虚拟内存重映射仍将图局限在进程级 CUDA 上下文与静态预留中。
+User space engines spend tens to hundreds of seconds on cold start and switching because they treat activation as process creation paired with CUDA graph capture pinned to fixed virtual addresses, embedded KV block table pointers, and static batch geometry, and virtual memory remapping alone still leaves graphs confined to process scoped CUDA contexts and static reservations.
+% 用户态引擎在冷启动与切换上耗时数十至数百秒，因为它们将激活视作进程创建叠加绑定固定虚拟地址、内嵌 KV 块表指针与静态批次几何的 CUDA 图捕获，而仅靠虚拟内存重映射仍将图局限在进程级 CUDA 上下文与静态预留中。
 \sys{} resolves this tension between Goal 2 and Goal 4 by unifying inference rounds and model transitions on one relocatable execution path.
 % \sys{} 通过将推理轮次与模型生命周期切换统一到同一可重定位执行路径，化解目标 2 与目标 4 之间的张力。
 
@@ -170,16 +170,14 @@ Because the Step engine, Relocatable Canonical Programs, and global memory manag
 % 安全性、隔离性与部署信任模型
 \label{sec:safety}
 
-Running serving logic and unmodified GPU operators inside ring 0 raises a natural question: how does \sys{} enforce safety and isolation without hardware enforced process boundaries?
-% 在 ring 0 内运行服务逻辑与未修改 GPU 算子带来一个核心问题：\sys{} 如何在不依赖硬件强制进程边界的情况下保障安全性与隔离性？
-General purpose operating systems isolate processes to contain arbitrary programs with unpredictable control flow, whereas model serving executes a fixed compute graph over a small set of compiled operators while weights, KV blocks, activations, and request prompts remain passive data.
-% 通用操作系统隔离进程是为了约束控制流不可预测的任意程序，而模型服务在少量已编译算子构成的固定计算图上运行，权重、KV 块、激活与请求提示词始终是被动数据。
-\sys{} fulfills Goal 4 by pairing this workload property with three layered containment boundaries.
-% \sys{} 将该负载特性与三层隔离边界相结合以达成目标 4。
+Running serving logic and unmodified GPU operators in ring 0 targets a single trust domain per dedicated AI host (analogous to IX~\cite{belay2014ix}, Singularity~\cite{hunt2007singularity}, and Junction~\cite{fried2024junction}), where an operator deploys vetted Model Images and signed Step Policies.
+% 在 ring 0 内运行服务逻辑与未修改 GPU 算子面向每台专用 AI 主机上的单一信任域（类比 IX、Singularity 与 Junction），由运维方部署经审计的 Model Image 与签名 Step 策略。
+Unlike arbitrary programs, model serving executes a fixed compute graph over vetted GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} meet Goal 4 via three clear boundaries without claiming hardware sandboxing of malicious native code.
+% 与任意程序不同，模型服务在经审计的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界达成目标 4，且不夸大对恶意原生二进制的硬件沙箱防护。
 
-First, load time verification and language safety protect kernel state: validating a Model Image's structure, compiled Executable and Linkable Format (ELF) operators, relocation tables, and memory layout at load time fixes control flow and operator bounds across all subsequent requests, so corrupted weights alter only numerical outputs; writing the kernel substrate in memory safe Rust and restricting Step Policies to a pointer free typed ABI keeps serving logic out of raw kernel memory.
-% 首先，加载期校验与语言安全保护内核状态：在加载期校验 Model Image 的结构、已编译 ELF 算子、重定位表与内存布局即可锁定后续请求的全部控制流与算子边界，使损坏权重仅影响数值输出；内存安全 Rust 内核基座与无指针类型 ABI 则阻止服务逻辑触碰原始内核内存。
-Second, direct GPU page table ownership isolates colocated Model Instances inside the kernel by assigning disjoint virtual address ranges in the shared GPU address space, enforcing per Instance VRAM and host RAM ledger quotas, sharing compute and copy channels via credit bounded submission, tearing down VRAM mappings deterministically upon parking or request release, and trapping unexpected hardware faults.
-% 其次，直接掌控 GPU 页表在内核内隔离同驻 Model Instance：在共享 GPU 地址空间内分配互不重叠的虚拟地址区间，执行每实例显存与主机内存账本配额，通过带信用限额的提交共享计算与拷贝通道，在停放或请求释放时确定性拆除显存映射并捕获异常硬件故障。
-Third, for multi tenant trust boundaries, \sys{} targets a single trust domain per dedicated AI host with integrity checked boot images (\S\ref{sec:impl}), and boots natively inside lightweight Kernel Virtual Machine (KVM) guests with Virtual Function I/O (VFIO) and input output memory management unit (IOMMU) passthrough whenever cloud deployments require strict hardware isolation between mutually untrusted tenants.
-% 第三，在多租户信任边界方面，\sys{} 面向每台专用 AI 主机上的单一信任域并校验引导镜像完整性（\S\ref{sec:impl}）；当云部署需要在互不信任的租户间提供严格硬件隔离时，\sys{} 原生运行于带虚拟功能 I/O（VFIO）与输入输出内存管理单元（IOMMU）直通的轻量 KVM 虚拟机内。
+First, load time verification of Image structure, operator digests, relocation tables, and memory layouts fixes host control flow and tensor bounds so corrupted weights or hostile prompts affect only numerical outputs, while memory safe Rust and a pointer free Step Policy ABI contain host serving bugs under the same trusted binary assumption as dedicated Linux GPU servers.
+% 首先，加载期校验镜像结构、算子摘要、重定位表与内存布局可锁定主机控制流与张量边界，使损坏权重或恶意提示词仅影响数值输出，而内存安全 Rust 与无指针 Step 策略 ABI 在与专用 Linux GPU 服务器相同的可信二进制假设下约束主机服务缺陷。
+Second, direct GPU page table ownership enforces per Instance resource boundaries via disjoint GPU virtual address ranges, VRAM and host RAM ledger quotas, credit bounded queue submission, deterministic mapping teardown on park or release, and hardware fault trapping.
+% 其次，直接掌控 GPU 页表通过互不重叠的 GPU 虚拟地址区间、显存与主机内存账本配额、带信用限额的队列提交、停放或释放时的确定性页表拆除以及硬件故障捕获来执行每实例资源边界。
+Third, for mutually untrusted cloud tenants, \sys{} boots natively inside lightweight Kernel Virtual Machine (KVM) guests with Virtual Function I/O (VFIO) and input output memory management unit (IOMMU) passthrough, providing hardware isolated GPU and memory domains.
+% 第三，针对互不信任的云多租户，\sys{} 原生运行于带虚拟功能 I/O（VFIO）与输入输出内存管理单元（IOMMU）直通的轻量内核虚拟机（KVM）内，提供硬件隔离的 GPU 与内存域。

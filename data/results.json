@@ -10,65 +10,59 @@
     "values": [99.1, 86.5, 95.4]
   },
   "rq1_cold_start_s": {
-    "labels": ["Ours", "CRIU", "SGL", "SLLM", "Ours", "llama", "vLLM", "Ours", "llama"],
-    "values": [7.00, 28.54, 58.67, 72.87, 9.46, 36.24, 678.48, 20.24, 50.71],
-    "groups": ["modelos", "baseline", "baseline", "baseline", "modelos", "baseline", "baseline", "modelos", "baseline"]
+    "labels": ["Ours", "CRIU*", "CRIU", "SGL", "SLLM", "Ours", "llama", "vLLM", "Ours", "Strata", "llama"],
+    "values": [7.00, 22.36, 28.54, 58.67, 72.87, 9.46, 36.24, 678.48, 20.24, 31.82, 50.71],
+    "resume_values": [3.33, 19.04, 24.47, 54.62, 69.35, 5.81, 31.45, 674.47, 16.51, 31.08, 46.65],
+    "groups": [
+      "modelos", "baseline_same", "baseline", "baseline", "baseline",
+      "modelos", "baseline", "baseline",
+      "modelos", "baseline", "baseline"
+    ]
   },
   "rq1_context_switch_s": {
-    "labels": ["Ours", "SLLM", "Ours", "S2", "Ours", "S1", "Ours", "S1", "S2", "Warm", "Cold", "Strata*"],
-    "values": [0.0656, 3.020, 0.0596, 0.602, 0.0659, 10.324, 0.735, 1.390, 24.962, 0.104, 20.24, 31.082],
-    "groups": ["modelos_park", "baseline", "modelos_park", "baseline", "modelos_park", "baseline", "modelos", "baseline", "baseline", "modelos", "modelos_cold", "baseline"]
+    "labels": ["Ours", "S1", "S2", "CRIU", "SGL", "Ours", "S2", "S1", "Ours", "S1", "S2", "Park", "Wake"],
+    "values": [0.740, 1.495, 2.621, 11.233, 49.594, 0.0596, 0.602, 10.324, 0.735, 1.390, 24.962, 0.054, 0.104],
+    "groups": [
+      "modelos", "baseline", "baseline", "baseline", "baseline",
+      "modelos_park", "baseline", "baseline",
+      "modelos", "baseline", "baseline",
+      "modelos_park", "modelos"
+    ]
   },
   "rq2_multimodel_slo_pct": {
     "below_wall": {
-      "labels": ["Ours", "kv/MPS\n/TS", "Sleep2", "Ours", "MPS", "kvcached", "TS", "Sleep2"],
-      "values": [100.0, 100.0, 98.5, 81.8, 99.92, 88.9, 88.0, 37.4],
-      "models_at_90pct": ["2/2", "2/2", "2/2", "2/4", "4/4", "3/4", "3/4", "0/4"],
+      "labels": ["Ours", "MPS/kv/TS", "Sleep2", "Ours", "MPS", "kvcached", "TS", "Sleep2"],
+      "values": [80.7, 100.0, 98.5, 75.7, 100.0, 99.9, 99.3, 46.2],
+      "interactive_values": [78.8, 100.0, 98.5, 65.8, 99.9, 88.9, 88.0, 37.4],
+      "models_at_90pct": ["1/2", "2/2", "2/2", "3/4", "4/4", "4/4", "4/4", "0/4"],
       "groups": ["modelos", "baseline", "baseline", "modelos", "baseline", "baseline", "baseline", "baseline"]
     },
-    "beyond_wall": {
-      "labels": ["kvcached", "Sleep2", "Ours\n(full)", "Ours\n(win.)", "Fixed", "kv/S1/S2\n/SLLM"],
-      "values": [0.0, 13.7, 71.9, 67.7, 45.2, 0.0],
-      "models_at_90pct": ["0/6", "0/6", "1,267r", "6/8", "5/8", "0/8"],
-      "fail_tags": ["OOM", "", "", "", "", "OOM/fail"],
-      "groups": ["baseline", "baseline", "modelos", "modelos", "baseline_fixed", "baseline"]
+    "beyond_wall_6m": {
+      "labels": ["Ours\n(Lend)", "Fixed\n(Ours)", "Sleep2", "kvcached", "Sleep1"],
+      "server_slo_pct": [66.9, 63.9, 23.9, 0.0, 0.0],
+      "interactive_slo_pct": [61.3, 55.7, 13.7, 0.0, 0.0],
+      "models_at_90pct": ["4/6", "4/6", "0/6", "0/6", "0/6"],
+      "completed": [1346, 1169, 1800, 0, 0],
+      "ttft_p50_ms": [158.4, 188.7, 18518.6, 0.0, 0.0],
+      "fail_tags": ["", "", "", "OOM", "OOM"],
+      "groups": ["modelos", "baseline_fixed", "baseline", "baseline", "baseline"]
     }
-  },
-  "rq2_eight_model_ttft_ms": {
-    "windows": ["31-req\nWin.", "1,267-req\nFull"],
-    "modelos": [673.8, 154.1],
-    "fixed": [3004.9, 3359.0]
-  },
-  "rq2_six_model_completed": {
-    "labels": ["Ours", "Fixed", "kvcached"],
-    "values": [1346, 1169, 0],
-    "groups": ["modelos", "baseline_fixed", "baseline"],
-    "sleep2_slo_pct": 13.7
   },
   "rq3_hardware_ablation_ms": {
     "labels": ["2 MiB\nTTFT", "Faults\nTTFT", "2 MiB\nTPOT", "Copy\nOverlap"],
     "enabled": [244.56, 246.97, 12.75, 20.00],
     "baseline": [625.16, 8936.23, 17.68, 31.97]
   },
-  "rq4_agent_decode_tpot_ms": {
-    "labels": ["Ours", "SGL", "Ours", "Linux\nSame", "SGL", "Ours", "llama"],
-    "values": [2.28, 5.48, 9.88, 10.69, 18.21, 11.97, 106.76],
-    "groups": ["modelos", "baseline", "modelos", "baseline_same", "baseline", "modelos", "baseline"]
-  },
-  "rq4_flash_sweep_ttft_ms": {
-    "labels": ["Ours", "Strata", "llama", "Ours", "Strata"],
-    "values": [655.1, 1742.4, 9714.2, 668.8, 1190.0],
-    "groups": ["modelos", "baseline", "baseline", "modelos", "baseline"],
-    "tpot_panel": {
-      "sweep_18pt_min_ms": 11.61,
-      "sweep_18pt_max_ms": 13.92,
-      "sharegpt_4cli_med_ms": 11.70,
-      "sharegpt_4cli_p99_ms": 12.16,
-      "agent_ours_ms": 11.97,
-      "agent_strata_med_ms": 10.09,
-      "agent_strata_p99_ms": 12.02,
-      "agent_strata_ttft_s": 25.48,
-      "agent_llama_ms": 106.76
+  "rq4_single_model": {
+    "short_and_agent_ms": {
+      "labels": ["Ours", "SGL", "Ours", "SGL", "Ours", "Linux*", "SGL"],
+      "values": [2.28, 5.48, 2.39, 5.79, 9.88, 10.69, 18.21],
+      "groups": ["modelos", "baseline", "modelos", "baseline", "modelos", "baseline_same", "baseline"]
+    },
+    "batch16_tok_s": {
+      "labels": ["Ours", "llama", "vLLM", "SGL", "Ours", "SGL*", "vLLM"],
+      "values": [1118, 936, 1310, 1318, 747, 143, 890],
+      "groups": ["modelos", "baseline", "baseline", "baseline", "modelos", "baseline", "baseline"]
     }
   },
   "rq4_footprint": {
@@ -78,7 +72,7 @@
   },
   "rq1_tool_gap_27b": {
     "receipt": "goal4-gap-27b-r2",
-    "workload": "8 multi-turn SWE-smith sessions, 5K-9K tokens, 8 s tool pause, 4 modes x 2 sessions",
+    "workload": "Multi-turn SWE-smith sessions, 5K-9K tokens, 8 s tool pause, 4 modes x 2 sessions",
     "park_host_wall_ms": [68.4, 68.5],
     "park_guest_ms": [64.7, 64.8],
     "park_copy_ms": 1.44,
@@ -94,21 +88,17 @@
     "wake_weight_dma_gbps": [30, 33],
     "turn2_ttft_park_wake_ms": [320.2, 480.0],
     "turn2_ttft_recompute_ms": [917.6, 1282.4],
-    "turn2_ttft_resident_ms": [514.0, 563.5],
-    "turn2_ttft_speedup_vs_recompute": [1.9, 4.0]
+    "turn2_ttft_resident_ms": [514.0, 563.5]
   },
   "rq3_coloc_06b_8b": {
     "receipts": [
       "goal4-coloc-long-on-r1",
       "goal4-coloc-long-no-priority-r1",
-      "goal4-coloc-long-no-preemption-r1",
-      "goal4-coloc-06b-8b-on-r1",
-      "goal4-coloc-06b-8b-no-priority-r1",
-      "goal4-coloc-06b-8b-no-preemption-r1"
+      "goal4-coloc-long-no-preemption-r1"
     ],
     "both_on": {
       "chat_completed": "5/5",
-      "chat_slo": "5/5",
+      "chat_interactive_slo": "5/5",
       "chat_ttft_med_ms": 7.9,
       "chat_ttft_max_ms": 38.9,
       "chat_tpot_med_ms": 2.86,
@@ -120,7 +110,8 @@
     },
     "no_runlist_priority": {
       "chat_completed": "5/5",
-      "chat_slo": "3/5",
+      "chat_interactive_slo": "3/5",
+      "chat_server_slo": "5/5",
       "chat_ttft_med_ms": 34.1,
       "chat_ttft_max_ms": 1456.3,
       "chat_ttft_max_inflation_x": 37.4,
@@ -133,7 +124,8 @@
     },
     "no_compute_preemption": {
       "chat_completed": "5/5",
-      "chat_slo": "4/5",
+      "chat_interactive_slo": "4/5",
+      "chat_server_slo": "5/5",
       "chat_ttft_med_ms": 13.1,
       "chat_ttft_max_ms": 622.5,
       "chat_ttft_max_inflation_x": 16.0,
@@ -175,33 +167,32 @@
       "placement_ns": 21
     }
   },
-  "rq3_step_policy_hotswap_and_ab": {
-    "live_hotswap_receipt": "goal2-ab-live-lru",
-    "live_swaps_total": 40,
-    "live_swaps_http_200": 40,
-    "live_swap_client_rtt_med_ms": [2.76, 3.42],
-    "live_swap_requests_completed": "10/10",
-    "ab_receipts": [
-      "goal2-ab-round-robin",
-      "goal2-ab-lru",
-      "goal2-ab-deadline"
-    ],
-    "ab_workload": "GLM-4.7-Flash + Qwen3-0.6B, 10/10 completed, identical kernel",
-    "round_robin": {"p99_ttft_ms": 2203.2, "p99_e2e_ms": 4195.4},
-    "lru": {"p99_ttft_ms": 1535.8, "p99_e2e_ms": 3511.7, "ttft_p99_reduction_pct": 30.3},
-    "deadline": {"p99_ttft_ms": 1557.1, "p99_e2e_ms": 3366.4, "ttft_p99_reduction_pct": 29.3}
-  },
   "rq4_same_image_linux_27b_causal": {
     "receipts": [
       "goal3-27b-linux-trace-1796689486",
       "goal3-27b-linux-prefetchonly-1796694184",
       "goal3-27b-linux-prefetch-1796693275",
       "goal3-27b-linux-short-1796694162",
-      "goal3-rq5-27b-modelos-sample20-1796695079"
+      "goal3-rq5-27b-modelos-sample20-1796695079",
+      "goal3-27b-linux-strace-1796695573"
     ],
     "linux_uvm_gb": {"weights": 21.0, "kv": 13.4, "workspace": 1.0},
     "graph_copy_nodes_per_step": 150,
-    "exact_match_48k_ttft_ms": {"modelos": 6004.1, "linux": 6799.3, "reduction_pct": 11.7},
+    "exact_match_48k": {
+      "ttft_modelos_ms": 6004.1,
+      "ttft_linux_ms": 6799.3,
+      "ttft_reduction_pct": 11.7,
+      "tpot_modelos_ms": 9.08,
+      "tpot_linux_ms": 8.39,
+      "tpot_delta_pct": 8.2
+    },
+    "per_request_ttft_ms": {
+      "req_448": {"modelos": 188.6, "linux": 204.2},
+      "req_27k": {"modelos": 4237.4, "linux": 3391.0},
+      "req_48k": {"modelos": 6004.1, "linux": 6799.3},
+      "req_75k": {"modelos": 17127.7, "linux": 13652.0},
+      "req_156k": {"modelos": "180s timeout", "linux": 47411.6}
+    },
     "trace_median_ttft_ms": {"modelos": 6017.9, "linux": 6804.3, "reduction_pct": 11.6},
     "trace_tpot_ms": {"modelos": 9.88, "linux": 10.69, "reduction_pct": 7.6},
     "linux_long_prefill_breakdown_ms": {
@@ -211,11 +202,10 @@
       "host_runtime": 6.2,
       "kernel_time_max": 50.0
     },
-    "linux_warm_short_27b_ms": {
-      "tok_64": 21.50,
-      "tok_512": 131.49,
-      "tok_1024": 135.96,
-      "host_path_ms": [1.2, 1.8]
+    "warm_short_27b_ms": {
+      "linux_adapter": [21.50, 131.49, 135.96],
+      "modelos_http": [38.95, 168.82, 176.79],
+      "linux_host_path_ms": [1.2, 1.8]
     },
     "decode_ipis_0_99s": {
       "linux_call_function_ipis": 1238,
@@ -224,15 +214,20 @@
       "modelos_ipis": 0
     },
     "ablations": {
-      "prefetch_ge_256mib": {"prefetch_ms": 833.6, "median_prefill_ms": 6843.9, "prefill_delta_pct": 0.3},
+      "prefetch_ge_256mib": {"prefetch_ms": 833.6, "median_prefill_ms": 6843.9, "prefill_delta_pct": 0.66},
       "pin_lt_64mib_host_ram": {"tlb_ipis_after": 5, "tlb_ipi_reduction_pct": 99.5, "prefill_s": 34.4, "prefill_penalty_x": 5.06}
     },
     "strace_whole_run": {
-      "receipt": "/workspaces/modelos/jobs/goal3-27b-linux-strace-1796695573",
       "ioctl_calls": 1180,
       "ioctl_wall_s": 0.24,
       "request_wall_s": 72.0,
       "ioctl_share_pct_max": 0.3
+    },
+    "polling_cpu_cost_6m": {
+      "receipt": "bench-rq1-count-6-modelos-1795846638875146452",
+      "host_cpus": 4,
+      "guest_host_cpu_seconds": 1460.2,
+      "cpu_seconds_per_1k_output_tokens": 3.95
     }
   }
 }

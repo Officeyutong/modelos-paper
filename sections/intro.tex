@@ -11,8 +11,8 @@ A dedicated AI host must therefore execute low latency inference steps while con
 
 However, running these workloads atop Linux and vendor GPU stacks incurs steep penalties across steady state latency, usable GPU memory, lifecycle transitions, and multi model sharing.
 % 然而，在 Linux 与厂商 GPU 软件栈上运行这些负载会在稳态延迟、可用显存、生命周期切换与多模型共享四个维度付出高昂代价。
-In our motivation experiments (\S\ref{sec:motivation}), OS and driver crossings add milliseconds to short requests and trigger tens of thousands of runtime interrupts on long agent turns, while per process CUDA contexts, user space allocators, and page cache copies consume over 2.5~GiB of scarce VRAM and sharply cap maximum context length.
-% 在我们的动机实验（\S\ref{sec:motivation}）中，操作系统与驱动穿越为短请求增加数毫秒开销并在长智能体对话中触发数万次运行时中断，而每进程 CUDA 上下文、用户态分配器与页缓存副本吞噬超过 2.5~GiB 的宝贵显存并大幅限制最大上下文长度。
+In our motivation experiments (\S\ref{sec:motivation}), OS networking, threading, and driver paths add milliseconds to short requests and trigger thousands of runtime interrupts and translation lookaside buffer (TLB) shootdowns on long agent turns, while per process CUDA contexts, driver arenas, and user space allocators consume over 2.5~GiB of scarce VRAM and sharply cap maximum context length.
+% 在我们的动机实验（\S\ref{sec:motivation}）中，操作系统网络、线程与驱动路径为短请求增加数毫秒开销并在长智能体对话中触发数千次运行时中断与快表（TLB）击落，而每进程 CUDA 上下文、驱动内存区与用户态分配器吞噬超过 2.5~GiB 的宝贵显存并大幅限制最大上下文长度。
 Model startup and switching are even more disruptive, stretching cold starts and warm wakes across Checkpoint/Restore In Userspace (CRIU)~\cite{criu}, SGLang~\cite{zheng2024sglang}, ServerlessLLM~\cite{fu2024serverlessllm}, llama.cpp~\cite{llamacpp}, vLLM~\cite{kwon2023vllm}, and Strata~\cite{strata2025} to tens of seconds or over ten minutes.
 % 模型启动与切换代价更加剧烈，使 CRIU、SGLang、ServerlessLLM、llama.cpp、vLLM 与 Strata 的冷启动与热唤醒耗时拉长至数十秒乃至十余分钟。
 These delays trap multi model clusters between locking largely idle GPU memory to avoid restarts and suffering frequent service level objective (SLO) violations whenever traffic shifts.
@@ -53,12 +53,12 @@ Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneat
 % 其次，\sys{} 将显存、主机内存与存储统一为类型化 Model Object，置其于直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎及轮询网卡与 NVMe 队列的可复用内核基座之上，并由仅 907 行 Rust 编写的无状态 Step 策略统筹调度。
 
 
-We evaluate \sys{} across dense, hybrid, and sparse MoE models against Linux engines and the identical Model Image on Linux (\S\ref{sec:eval}).
-% 我们在稠密、混合与稀疏 MoE 模型上将 \sys{} 与 Linux 引擎及 Linux 上的相同 Model Image 进行对照评估（\S\ref{sec:eval}）。
-On the identical 27B Model Image, \sys{} cuts TTFT 11.6\% (11.7\% on exact match 48K median) and TPOT 7.6\% with zero interrupts or decode shootdowns while reclaiming over 2.5~GiB VRAM for 3.05$\times$ longer contexts.
-% 在相同 27B Model Image 上，\sys{} 零中断零解码击落将 TTFT 降低 11.6\%（48K 精确匹配中位低 11.7\%）、TPOT 降低 7.6\%，并回收超 2.5~GiB 显存以支撑长 3.05 倍上下文。
-Across serving workloads, \sys{} speeds up short requests and dense batches 2.4$\times$, lowers sparse MoE latency up to 14.83$\times$, replaces eager preallocation with on demand 2~MiB page faults (36.2$\times$, 1.16$\times$ on 20K agents), protects colocated chat tails 37.4$\times$ at 2.5\% batch cost, hot loads Step Policies in 1.39~$\mu$s (30.3\% lower p99 TTFT), cuts eight model TTFT 4.46$\times$ to 21.8$\times$, speeds up cold starts up to 71.7$\times$ (1.54--2.51$\times$ sparse), frees 27.34~GiB across tool pauses in 68.5~ms (1.9--4.0$\times$ lower turn 2 TTFT), and wakes parked models 34.0$\times$ faster than vLLM Sleep Level 2 and in 104~ms from host RAM on Flash (299$\times$ faster than 31.08~s Strata startup).
-% 横跨服务负载，\sys{} 将短请求与稠密批提速 2.4 倍、稀疏 MoE 延迟降最高 14.83 倍，以按需 2~MiB 页故障替代急切预分配（36.2 倍；20K 智能体 1.16 倍），以 2.5\% 批代价保护混部聊天尾延迟 37.4 倍，1.39~$\mu$s 热加载 Step 策略（降 p99 TTFT 30.3\%），八模型 TTFT 降 4.46 至 21.8 倍，冷启动加速最高 71.7 倍（稀疏 1.54--2.51 倍），工具停顿 68.5~ms 释放 27.34~GiB（二轮 TTFT 低 1.9--4.0 倍），唤醒较 vLLM Sleep Level 2 快 34.0 倍且 Flash 主机内存 104~ms 热唤醒较 Strata 31.08~s 启动快 299 倍。
+We evaluate \sys{} across dense, hybrid, and sparse MoE models against Linux engines and the identical 27B Model Image on Linux (\S\ref{sec:eval}).
+% 我们在稠密、混合与稀疏 MoE 模型上将 \sys{} 与 Linux 引擎及 Linux 上的相同 27B Model Image 进行对照评估（\S\ref{sec:eval}）。
+On the identical 27B Model Image, \sys{} cuts exact match 48K prefill TTFT 11.7\% with zero interrupts or decode TLB shootdowns (avoiding a 5.06$\times$ Linux driver host pinning tradeoff) while reclaiming over 2.5~GiB VRAM for 3.05$\times$ longer single GPU contexts.
+% 在相同 27B Model Image 上，\sys{} 零中断零解码 TLB 击落将 48K 精确匹配预填充 TTFT 降低 11.7\%（规避 Linux 驱动 5.06 倍主机锁页权衡），并回收超 2.5~GiB 显存以支撑长 3.05 倍的单卡上下文。
+Across serving workloads, \sys{} speeds up short requests and dense batches 2.4$\times$ and 20K agent decode 1.85$\times$, replaces eager preallocation with on demand 2~MiB replayable page faults (+2.4~ms over premapped), protects colocated chat tails 37.4$\times$ at 2.5\% batch cost, loads stateless Step Policies in 1.39~$\mu$s (14--240~ns per step hooks), speeds up cold starts 3.19--4.08$\times$ over CRIU and up to 71.7$\times$ over vLLM, activates companion models 15.0$\times$ faster than CRIU, frees 27.34~GiB across tool pauses in 68.5~ms, wakes 27B 34.0$\times$ faster than vLLM Sleep Level 2, and sustains 66.9\% SLO attainment across six oversubscribed models (117$\times$ lower median TTFT than Sleep Level 2) where resident baselines hit out of memory.
+% 横跨服务负载，\sys{} 将短请求与稠密批提速 2.4 倍、20K 智能体解码提速 1.85 倍，以按需 2~MiB 可重放页故障替代急切预分配（仅较预映射高 2.4~ms），以 2.5\% 批代价保护混部聊天尾延迟 37.4 倍，1.39~$\mu$s 加载无状态 Step 策略（单步钩子 14--240~ns），冷启动较 CRIU 快 3.19--4.08 倍、较 vLLM 快最高 71.7 倍，共存激活较 CRIU 快 15.0 倍，工具停顿 68.5~ms 释放 27.34~GiB，27B 唤醒较 vLLM Sleep Level 2 快 34.0 倍，并在常驻基线触发显存溢出的六模型超显存负载上保持 66.9\% SLO 达成率（中位 TTFT 较 Sleep Level 2 低 117 倍）。
 
 This paper makes three contributions:
 % 本文做出以下三项贡献：

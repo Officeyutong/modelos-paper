@@ -24,7 +24,7 @@ Use **one** exact spelling and capitalization for each concept across all sectio
 
 | Canonical Term (Singular / Plural) | 中文对应 | Avoid / Drifted Variants | Notes |
 | :--- | :--- | :--- | :--- |
-| **ModelOS** (`\sys{}`) | ModelOS | `Modelos`, `modelOS`, `model-os` | Always use `\sys{}` in prose |
+| **ModOS** (`\sys{}`) | ModOS | `ModelOS`, `Modelos`, `Modos`, `mod-os` | Always use `\sys{}` in prose (double-blind submission name) |
 | **Model Image** / **Model Images** | 模型镜像 | `model image(s)` | Core abstraction — keep capitalized |
 | **Model Instance** / **Model Instances** | 模型实例 | `model instance(s)` | Core abstraction — keep capitalized |
 | **Model Object** / **Model Objects** | 模型对象 | `model object(s)` | Core abstraction — keep capitalized |

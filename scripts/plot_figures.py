@@ -101,7 +101,7 @@ def plot_rq1_cold():
     ax.axvline(7.28, color="#BBBBBB", linestyle=":", linewidth=0.9)
     add_group_headers(ax, [(1.84, "0.6B"), (5.77, "27B"), (8.78, "Flash")], y_axes=0.97, fontsize=8.0)
     handles = [
-        make_patch("modelos", "ModelOS"),
+        make_patch("modelos", "ModOS"),
         make_patch("baseline_same", "CRIU* (memfd)"),
         make_patch("baseline", "Linux Baselines"),
     ]
@@ -246,7 +246,7 @@ def plot_rq2_slo():
                       y_axes=0.98, fontsize=7.6)
 
     handles = [
-        make_patch("modelos", "ModelOS"),
+        make_patch("modelos", "ModOS"),
         make_patch("baseline_fixed", "Fixed"),
         make_patch("baseline", "Linux Baselines"),
     ]
@@ -341,7 +341,7 @@ def plot_rq3_ablation():
     )
 
     handles = [
-        make_patch("modelos", "ModelOS On"),
+        make_patch("modelos", "ModOS On"),
         make_patch("baseline", "Mechanism Off"),
         make_patch("modelos_park", "TPOT (On)"),
         make_patch("baseline_fixed", "TPOT (Off)"),
@@ -486,7 +486,7 @@ def plot_rq4_same_image():
                  color="#005288" if xi == 0 else "#111111")
 
     handles = [
-        make_patch("modelos", "ModelOS (0 IRQ)"),
+        make_patch("modelos", "ModOS (0 IRQ)"),
         make_patch("baseline", "Linux libcuda (4 Modes)"),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 1.03),
@@ -552,7 +552,7 @@ def plot_rq4_tpot():
     add_group_headers(ax2, [(1.44, "8B"), (5.08, "27B")], y_axes=0.98, fontsize=7.6)
 
     handles = [
-        make_patch("modelos", "ModelOS"),
+        make_patch("modelos", "ModOS"),
         make_patch("baseline", "Linux Engines"),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 1.02),
@@ -588,7 +588,7 @@ def plot_rq4_footprint():
                  ha="center", va="bottom", fontsize=7.8, fontweight="bold")
 
     handles = [
-        make_patch("modelos", "ModelOS (0 IRQ)"),
+        make_patch("modelos", "ModOS (0 IRQ)"),
         make_patch("baseline_same", "Linux Core"),
         make_patch("baseline", "Linux Stack"),
     ]

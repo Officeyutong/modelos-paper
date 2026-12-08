@@ -169,8 +169,8 @@ Without priority, max chat TTFT inflates 37.4$\times$ (median 4.3$\times$, stric
 % 可插拔无状态 Step 策略。
 To verify Goal 3, we measure both the call overhead of external ELF Step Policies and the end-to-end impact of hot swapping policies on an unchanged kernel.
 % 为验证目标 3，我们同时测量外部 ELF Step 策略的调用开销，以及在未修改内核上热替换策略的端到端效果。
-On the 285K host ($n{=}100$ loads, $n{=}10{,}000$ calls), opening the 907 line \texttt{policy-default.so} takes 1.39~$\mu$s (27.2~$\mu$s init), and per step hooks take 14--240~ns across 4 routes, 32 queued requests, and 64 placement slots (3.41~$\mu$s for 48 layer $\times$ 128 slot MoE expert joining, $<$0.04\% of a decode step).
-% 在 285K 主机上（$n{=}100$ 次加载、$n{=}10{,}000$ 次调用），打开 907 行 \texttt{policy-default.so} 仅需 1.39~$\mu$s（初始化 27.2~$\mu$s），覆盖 4 路由、32 排队请求与 64 放置槽的单步钩子耗时 14--240~ns（48 层 $\times$ 128 槽 MoE 专家归并为 3.41~$\mu$s，不足解码步的 0.04\%）。
+On the 285K host ($n{=}100$ loads, $n{=}10{,}000$ calls), opening the 907 line default Step Policy ELF object takes 1.39~$\mu$s (27.2~$\mu$s init), and per step hooks take 14--240~ns across 4 routes, 32 queued requests, and 64 placement slots (3.41~$\mu$s for 48 layer $\times$ 128 slot MoE expert joining, $<$0.04\% of a decode step).
+% 在 285K 主机上（$n{=}100$ 次加载、$n{=}10{,}000$ 次调用），打开 907 行默认 Step 策略 ELF 对象仅需 1.39~$\mu$s（初始化 27.2~$\mu$s），覆盖 4 路由、32 排队请求与 64 放置槽的单步钩子耗时 14--240~ns（48 层 $\times$ 128 槽 MoE 专家归并为 3.41~$\mu$s，不足解码步的 0.04\%）。
 Figure~\ref{fig:rq3_moe} shows that swapping only the Qwen3.8-Flash placement policy from \texttt{static} to \texttt{strata} on the unchanged kernel raises GPU expert hit rate from 76.4\% to 94.3\% (3,572 tier promotions), speeding up Flash TTFT 1.64$\times$ and decode 1.38$\times$.
 % 图~\ref{fig:rq3_moe} 显示，在未修改内核上仅将 Qwen3.8-Flash 放置策略从 \texttt{static} 换为 \texttt{strata}，即可将 GPU 专家命中率从 76.4\% 提至 94.3\%（3,572 次提升），使 Flash TTFT 提速 1.64 倍、解码提速 1.38 倍。
 This higher GPU hit rate frees the four shared CPU cores from expert fallback, cutting colocated 0.6B TTFT 4.3$\times$ (31.1 to 7.2~ms) and proving complex MoE tiering reduces to a swappable stateless policy.

@@ -60,11 +60,11 @@
         "notes": "Capitalize consistently as a ModelOS layer."
       },
       {
-        "canonical": "ModelOS",
-        "plural": "ModelOS",
-        "zh": "ModelOS",
-        "forbidden_variants": ["Modelos", "modelOS", "model-os"],
-        "notes": "Use the \\sys{} macro in LaTeX prose."
+        "canonical": "ModOS",
+        "plural": "ModOS",
+        "zh": "ModOS",
+        "forbidden_variants": ["ModelOS", "Modelos", "modelOS", "model-os", "Modos", "modOS", "mod-os"],
+        "notes": "Use the \\sys{} macro in LaTeX prose; forbid ModelOS for double-blind anonymity."
       }
     ],
     "consistency_groups": [

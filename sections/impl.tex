@@ -49,8 +49,8 @@ The second structure is a GPFIFO pushbuffer in which the kernel patches root lau
 % 第二个结构是 GPFIFO 推送缓冲区，内核在其中修补根启动命令、虚地址拷贝引擎数据包与设备信号量获取释放操作。
 Load time checks verify every static and dynamic relocation site targets a declared Model Object extent, and double buffered preparation slots stage Step $N{+}1$ during Step $N$ while uploading dynamic request row tables in one patched DMA copy.
 % 加载期校验核实每条静态与动态重定位条目均指向已声明的 Model Object 区间，双缓冲准备槽在第 $N$ 步执行期间预备第 $N{+}1$ 步，并通过单次修补 DMA 拷贝上传动态请求行表。
-To keep serving policies extensible without rebuilding the kernel, standalone Step Policies compile against \texttt{os/policy-abi} and hot load as dynamic ELF policy objects between Steps (for extensibility, \texttt{os/engine/training.rs} also implements a host unit tested training controller over the same Step interface).
-% 为在不重编内核的前提下保持策略可扩展性，独立 Step 策略针对 \texttt{os/policy-abi} 编译并在 Step 间隙作为动态 ELF 对象热加载（作为扩展性验证，\texttt{os/engine/training.rs} 也在同一 Step 接口上实现了经主机单元测试验证的训练控制器）。
+To keep serving policies extensible without rebuilding the kernel, standalone Step Policies compile against our typed policy ABI crate and hot load as dynamic ELF policy objects between Steps (for extensibility, a separate training controller module also implements host unit tested fine tuning steps over the same interface).
+% 为在不重编内核的前提下保持策略可扩展性，独立 Step 策略针对类型化策略 ABI 库编译并在 Step 间隙作为动态 ELF 对象热加载（作为扩展性验证，独立训练控制器模块也在同一接口上实现了经主机单元测试验证的微调步）。
 
 We integrate three production model families atop this substrate: dense transformers (Qwen3-0.6B, Qwen3-8B), hybrid recurrent attention (Qwen3.5-27B in 4 bit floating point (NVFP4) with Gated DeltaNet, full attention, retained prefill index tables, and MTP), and oversubscribed sparse MoE (Qwen3.8-Flash with 512 experts, resident VRAM expert caching, shared activation quantization buffers, asynchronous DMA staging, and polling CPU workers).
 % 我们在该基座上集成了三大生产模型家族：稠密 Transformer（Qwen3-0.6B、Qwen3-8B）、混合循环注意力（带 Gated DeltaNet、全注意力、预填充索引表与 MTP 的 4 位浮点（NVFP4）Qwen3.5-27B）以及超显存稀疏 MoE（含 512 专家、常驻专家缓存、共享激活量化缓冲、异步 DMA 暂存与轮询 CPU 工作核的 Qwen3.8-Flash）。

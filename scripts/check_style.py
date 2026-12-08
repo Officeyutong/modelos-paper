@@ -215,9 +215,9 @@ def extract_prose_lines(path: Path) -> List[Tuple[int, str, str]]:
             " ",
             cleaned,
         )
-        # Replace \sys{} with ModelOS
-        cleaned = re.sub(r"\\sys\{\}", "ModelOS", cleaned)
-        cleaned = re.sub(r"\\sys\b", "ModelOS", cleaned)
+        # Replace \sys{} with ModOS
+        cleaned = re.sub(r"\\sys\{\}", "ModOS", cleaned)
+        cleaned = re.sub(r"\\sys\b", "ModOS", cleaned)
         # Remove \texttt{...} identifiers (paths, symbols, crate names) from prose spelling/hyphen checks
         cleaned = re.sub(r"\\texttt\{[^}]*\}", " ", cleaned)
         # Remove inline math $...$
@@ -444,7 +444,7 @@ def check_unconventional_and_acronyms(files_prose: Dict[str, List[Tuple[int, str
         known_extra.add(a.lower())
     # Common systems/paper proper nouns
     known_extra.update({
-        "modelos", "linux", "vllm", "sglang", "llama", "cpp", "criu", "strata",
+        "modos", "linux", "vllm", "sglang", "llama", "cpp", "criu", "strata",
         "aegaeon", "kvcached", "serverlessllm", "orca", "distserve", "sarathi",
         "exokernel", "unikernel", "unikernels", "arrakis", "demikernel",
         "shenango", "caladan", "qwen", "qwen3", "deltanet", "adam", "geforce",

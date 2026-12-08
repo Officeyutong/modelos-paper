@@ -135,8 +135,8 @@ Because the Step engine, Relocatable Canonical Programs, and global memory manag
 
 Because \sys{} places the kernel substrate and Step Policies inside ring 0, it must define clear fault containment and tenant boundaries.
 % 由于 \sys{} 将内核基座与 Step 策略置于 ring 0 内，它必须明确界定故障限制与租户边界。
-\sys{} runs serving logic and unmodified GPU operators in ring 0 within a single trust domain per dedicated AI host (analogous to IX~\cite{belay2014ix}, Singularity~\cite{hunt2007singularity}, and Junction~\cite{fried2024junction}), where an operator deploys verified Model Images and signed Step Policies.
-% \sys{} 在每台专用 AI 主机的单一信任域内（类比 IX、Singularity 与 Junction）于 ring 0 运行服务逻辑与未修改 GPU 算子，由运维方部署经校验的 Model Image 与签名 Step 策略。
+\sys{} runs serving logic and unmodified GPU operators in ring 0 within a single trust domain per dedicated AI host (analogous to Singularity~\cite{hunt2007singularity} and Unikraft~\cite{kuenzer2021unikraft}), where an operator deploys verified Model Images and signed Step Policies.
+% \sys{} 在每台专用 AI 主机的单一信任域内（类比 Singularity 与 Unikraft）于 ring 0 运行服务逻辑与未修改 GPU 算子，由运维方部署经校验的 Model Image 与签名 Step 策略。
 Unlike arbitrary programs, model serving executes a fixed compute graph over verified GPU kernels while weights, KV blocks, and prompts remain passive data, letting \sys{} enforce Goal 4 through three explicit boundaries.
 % 与任意程序不同，模型服务在经校验的 GPU 算子固定计算图上运行且权重、KV 块与提示词始终为被动数据，使 \sys{} 通过三道清晰边界落实目标 4。
 

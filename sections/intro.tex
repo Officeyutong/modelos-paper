@@ -35,7 +35,7 @@ User space engines such as vLLM~\cite{kwon2023vllm} and SGLang~\cite{zheng2024sg
 % vLLM 与 SGLang 等用户态引擎引入了分页 KV 管理、基数前缀缓存与休眠模式，但休眠态仍困于单进程 CUDA 上下文，且布局或批次形状一变，静态图便需重录或每步修补。
 Extensions such as ServerlessLLM~\cite{fu2024serverlessllm}, kvcached (Prism)~\cite{kvcached}, Aegaeon~\cite{aegaeon2025}, and Strata~\cite{strata2026} accelerate loading, KV sharing, or MoE offloading, yet still negotiate across process boundaries and opaque libcuda handles, forcing sprawling engine specific heuristics (\S\ref{sec:motivation}).
 % ServerlessLLM、kvcached（Prism）、Aegaeon 与 Strata 等扩展加速了加载、KV 共享或 MoE 卸载，但仍需绕行进程边界与不透明 libcuda 句柄，迫使引擎在用户态堆叠庞大的启发式逻辑（\S\ref{sec:motivation}）。
-On the OS side, Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,raza2023ukl}, and kernel bypass dataplanes~\cite{peter2014arrakis,belay2014ix,zhang2021demikernel} lower CPU and I/O overhead, yet retain general purpose POSIX abstractions and leave discrete GPUs behind vendor drivers.
+On the OS side, Exokernel~\cite{engler1995exokernel}, unikernels~\cite{kuenzer2021unikraft,raza2023ukl}, and kernel bypass dataplanes~\cite{peter2014arrakis,belay2014ix,zhang2021demikernel} lower CPU and I/O overhead, yet retain general purpose POSIX abstractions and leave discrete GPUs behind vendor drivers.
 % 在操作系统侧，Exokernel、unikernel 与内核旁路数据平面降低了 CPU 与 I/O 开销，却仍保留通用 POSIX 抽象并将离散 GPU 留在厂商驱动之后。
 
 We argue that dedicated AI hosts should elevate large models to first-class OS abstractions inside ring 0, uniting workload semantics with direct hardware control.

@@ -214,8 +214,8 @@ Linux and the vendor GPU kernel driver control physical RAM and VRAM frames, GPU
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_motivation.pdf}
-\caption{Baseline characterization motivating \sys{}: (a)~Linux NVIDIA UVM fault migration versus pinned DMA and resident VRAM (10.7$\times$ to 12.8$\times$ penalty), and (b)~idle VRAM across 32 Azure models (99.1\%), coding agent sessions exceeding KV headroom (86.5\%), and idle agent KV time during tool gaps (95.4\%).}
-% 驱动 \sys{} 设计的基线特征测量：（a）Linux NVIDIA 统一虚拟内存（UVM）页故障迁移对比显式锁页 DMA 与常驻显存（慢 10.7 至 12.8 倍），以及（b）32 个 Azure 模型平均显存空闲率（99.1\%）、超出 KV 余量的编码智能体会话占比（86.5\%）以及工具间隔期空闲 KV 时间占比（95.4\%）。
+\caption{Baseline characterization motivating \sys{}: (a)~Linux NVIDIA UVM fault migration versus pinned DMA and resident VRAM (10.7$\times$ to 12.8$\times$ penalty), and (b)~idle VRAM across 32 Azure Functions traces (99.1\%), coding agent sessions exceeding KV headroom (86.5\%), and idle agent KV time during tool gaps (95.4\%).}
+% 驱动 \sys{} 设计的基线特征测量：（a）Linux NVIDIA 统一虚拟内存（UVM）页故障迁移对比显式锁页 DMA 与常驻显存（慢 10.7 至 12.8 倍），以及（b）32 条 Azure Functions 轨迹平均显存空闲率（99.1\%）、超出 KV 余量的编码智能体会话占比（86.5\%）以及工具间隔期空闲 KV 时间占比（95.4\%）。
 \label{fig:motivation}
 \end{figure}
 
@@ -225,14 +225,14 @@ In our Linux measurement (Figure~\ref{fig:motivation}(a)), UVM fault migration t
 % 在我们的 Linux 实测中（图~\ref{fig:motivation}(a)），UVM 页故障迁移 256~MiB 至 4~GiB 数据耗时 73.0--1,023.9~ms，较显式锁页 DMA（5.7--89.6~ms）慢 10.7--12.8 倍。
 A single prefetch hint cuts 4~GiB migration to 94.1~ms, confirming that missing semantic knowledge rather than hardware bandwidth causes the gap.
 % 单条预取提示即可将 4~GiB 迁移压降至 94.1~ms，证实差距源于缺少语义知识而非硬件带宽。
-Static per process VRAM reservation compounds this waste (Figure~\ref{fig:motivation}(b)): across 32 models (1,331 invocations) in Azure Functions traces~\cite{zhang2021harvested}, fixed allocations sit idle 99.1\% of the time on average (91.4--99.99\%).
-% 静态按进程预留显存进一步加剧了浪费（图~\ref{fig:motivation}(b)）：在 Azure Functions 轨迹 32 个模型（1,331 次调用）中，固定分配平均有 99.1\% 的时间空闲（91.4--99.99\%）。
+Static per process VRAM reservation compounds this waste (Figure~\ref{fig:motivation}(b)): across 32 Azure Functions traces~\cite{zhang2021harvested} (1,331 invocations) replayed as models, fixed allocations sit idle 99.1\% of the time on average (91.4--99.99\%).
+% 静态按进程预留显存进一步加剧了浪费（图~\ref{fig:motivation}(b)）：在重放为模型的 32 条 Azure Functions 轨迹（1,331 次调用）中，固定分配平均有 99.1\% 的时间空闲（91.4--99.99\%）。
 Similarly, across 393 anonymized production coding agent sessions (68,266 requests), 85.5\% of prompts exceed 32K tokens (p50 88.8K, p90 204.3K), 86.5\% of sessions exceed single GPU KV headroom, and 95.4\% of KV capacity time stays idle across inter turn tool gaps (p50 2.4~s, p90 107.0~s).
 % 同样，在 393 组匿名生产编码智能体会话（68,266 笔请求）中，85.5\% 的提示词超过 32K token（中位 88.8K、p90 为 204.3K），86.5\% 的会话超出单卡 KV 余量，且 95.4\% 的 KV 容量时间在多轮工具调用间隙（中位 2.4~s、p90 为 107.0~s）处于空闲。
 Conversely, user space engines understand every tensor, KV block, prefix tree node, and routed expert, yet lack direct control over GPU page tables, faults, or copy engine runlists, forcing complex user space emulation.
 % 反之，用户态引擎了解每个张量、KV 块、前缀树节点与路由专家，却缺乏对 GPU 页表、页故障与拷贝引擎运行列表的直接控制权，被迫构建复杂的用户态模拟层。
-For instance, Strata distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used graph caches, while SGLang maintains nine forward modes with fixed scheduler enumerations~\cite{strata2026,zheng2024sglang}.
-% 例如，Strata 将 MoE 分层逻辑分散在五个源文件与 760 个环境变量开关中，并结合手动算子修补与最近最少使用图缓存，而 SGLang 则维护九种前向模式与固定调度器枚举。
+For instance, Strata 0.1.45 distributes MoE tiering across five source files governed by 760 environment flags alongside manual kernel patching and least recently used graph caches, while SGLang 0.5.23 maintains nine forward modes with fixed scheduler enumerations~\cite{strata2026,zheng2024sglang}.
+% 例如，Strata 0.1.45 将 MoE 分层逻辑分散在五个源文件与 760 个环境变量开关中，并结合手动算子修补与最近最少使用图缓存，而 SGLang 0.5.23 则维护九种前向模式与固定调度器枚举。
 Across processes, isolation turns global VRAM coordination into coarse interprocess communication or whole process teardown, leaving extensions such as ServerlessLLM, kvcached~\cite{kvcached}, and Aegaeon~\cite{aegaeon2025} bound by opaque driver handles and process scoped CUDA contexts.
 % 跨进程场景下，隔离把全局显存协调变成了粗粒度的进程间通信或整进程销毁，使 ServerlessLLM、kvcached 与 Aegaeon 等扩展仍受制于不透明驱动句柄与进程级 CUDA 上下文。
 
@@ -265,8 +265,8 @@ Three established OS directions approach parts of this gap without resolving the
 % 三类经典操作系统路线触及了上述差距的局部环节，但均未解决 GPU 服务边界问题（表~\ref{tab:related_compare}）。
 Exokernel~\cite{engler1995exokernel} and library OS architectures expose raw hardware to untrusted libraries, yet target CPU, disk, and network multiplexing rather than GPU MMU and multi GiB tensor lifecycles.
 % Exokernel 与库操作系统架构向不可信库暴露裸硬件，但面向 CPU、磁盘与网络复用，而非 GPU MMU 与数十 GiB 张量生命周期。
-Unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl} link a POSIX application and kernel into ring 0, yet retain threads, anonymous pages, and libcuda stacks blind to Model Objects.
-% Unikernel 将 POSIX 应用与内核链接至 ring 0，却仍保留线程、匿名页与对模型对象盲视的 libcuda 栈。
+Unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl} link an application and kernel into one ring 0 image, yet retain threads, anonymous pages, and libcuda stacks blind to Model Objects.
+% Unikernel 将应用与内核链接为单一 ring 0 镜像，却仍保留线程、匿名页与对模型对象盲视的 libcuda 栈。
 GPU OS layers, driver hooks, and memory managers such as \texttt{gpu\_ext}~\cite{zheng2025gpuext}, LithOS~\cite{coppock2025lithos}, XSched~\cite{shen2025xsched}, vAttention~\cite{prabhu2025vattention}, MoonBright~\cite{zhang2026moonbright}, and PhoenixOS~\cite{wei2025phoenixos} improve GPU scheduling, virtual memory, or checkpointing inside Linux, yet still split Linux memory and scheduling from the GPU MMU while user space engines keep libcuda contexts and address pinned graphs behind ioctls.
 % \texttt{gpu\_ext}、LithOS、XSched、vAttention、MoonBright 与 PhoenixOS 等 GPU 操作系统层、驱动钩子或内存管理器改进了 Linux 内的 GPU 调度、虚拟内存或检查点，但仍将 Linux 内存与调度同 GPU MMU 割裂，用户态引擎也仍隔着 ioctl 保留 libcuda 上下文与绑定地址的图。
 Table~\ref{tab:paradigm} summarizes how \sys{} replaces each Linux primitive with a first-class model abstraction, whose design we detail next (\S\ref{sec:design}).

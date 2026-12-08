@@ -4,7 +4,7 @@
 
 \paragraph{Specialized OSes and dataplanes.}
 % 特化操作系统与数据平面。
-Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl}, and language safe kernels such as Singularity~\cite{hunt2007singularity}, Theseus~\cite{boos2020theseus}, and RedLeaf~\cite{narayanan2020redleaf} cut syscall overhead via ring 0 single address spaces, while Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Shenango~\cite{ousters2019shenango}, Caladan~\cite{fried2020caladan}, Demikernel~\cite{zhang2021demikernel}, and Junction~\cite{fried2024junction} poll I/O queues directly for microsecond RPCs.
+Exokernel~\cite{engler1995exokernel}, unikernels~\cite{madhavapeddy2013unikernels,kuenzer2021unikraft,raza2023ukl}, and language safe kernels such as Singularity~\cite{hunt2007singularity}, Theseus~\cite{boos2020theseus}, and RedLeaf~\cite{narayanan2020redleaf} cut syscall overhead via ring 0 single address spaces, while Arrakis~\cite{peter2014arrakis}, IX~\cite{belay2014ix}, Shenango~\cite{ousterhout2019shenango}, Caladan~\cite{fried2020caladan}, Demikernel~\cite{zhang2021demikernel}, and Junction~\cite{fried2024junction} poll I/O queues directly for microsecond RPCs.
 % Exokernel、unikernel 与 Singularity、Theseus、RedLeaf 等语言安全内核借助 ring 0 单地址空间削减系统调用开销，Arrakis、IX、Shenango、Caladan、Demikernel 与 Junction 则轮询 I/O 队列加速微秒级 RPC。
 \sys{} extends polled I/O and Rust single address space design to dedicated GPU hosts by owning GPU MMU page tables, copy engines, and multi gigabyte model lifecycles directly in ring 0 (Table~\ref{tab:related_compare}).
 % \sys{} 将轮询 I/O 与 Rust 单地址空间拓展至专用 GPU 主机，在 ring 0 直控 GPU MMU 页表、拷贝引擎与数十 GB 级模型生命周期（表~\ref{tab:related_compare}）。

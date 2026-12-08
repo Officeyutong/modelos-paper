@@ -85,8 +85,12 @@ Relocatable execution removes graph capture and restart bottlenecks, yet multi m
 % 可重定位执行消除了图捕获与重启瓶颈，但只要物理内存控制仍割裂在语义盲视操作系统与硬件盲视用户态引擎之间，多模型共享与超显存 MoE 服务仍会受阻。
 \sys{} therefore consolidates all physical VRAM, host RAM, and NVMe extents across all active and parked Model Instances under one global memory manager.
 % \sys{} 因此将全部活跃与停放态 Model Instance 的物理显存、主机内存与 NVMe 区间收归统一的全局内存管理器。
-Because the kernel substrate owns the GPU MMU and device queues directly in ring 0, model aware placement and scheduling drive ten hardware mechanisms without driver ioctls or interrupts (Goal 1): GPU 2~MiB large pages (shrinking multi GiB weight and KV TLB footprint), replayable page faults (demand placing KV extents and cold objects on first touch), hardware access counters (tracking KV and expert heat), direct Image physical mappings, direct GPU doorbells, independent copy engines (overlapping asynchronous DMA with compute), device semaphores, runlist priorities (preempting background work for latency sensitive requests), polled NVMe queues for direct storage reads, and low power CPU address waits on completion words.
-% 由于内核基座在 ring 0 直接掌管 GPU MMU 与设备队列，模型感知的放置与调度无需驱动 ioctl 或中断即可直驱十项硬件机制（目标 1）：GPU 2~MiB 大页（缩减多 GiB 权重与 KV 的 TLB 足迹）、可重放页故障（首次触达按需放置 KV 区间与冷对象）、硬件访问计数器（追踪 KV 与专家热度）、直接镜像物理映射、直接 GPU 门铃、独立拷贝引擎（使异步 DMA 与计算重叠）、设备信号量、运行列表优先级（为延迟敏感请求抢占后台任务）、直读物理内存的轮询 NVMe 队列以及在完成字上低功耗等待的 CPU 地址休眠。
+Because the kernel substrate owns the GPU MMU and device queues directly in ring 0, model aware placement and scheduling drive ten hardware mechanisms without driver ioctls or interrupts (Goal 1).
+% 由于内核基座在 ring 0 直接掌管 GPU MMU 与设备队列，模型感知的放置与调度无需驱动 ioctl 或中断即可直驱十项硬件机制（目标 1）。
+At the GPU MMU, \sys{} uses 2~MiB large pages to shrink weight and KV TLB footprint, replayable page faults to demand place KV extents and cold objects on first touch, hardware access counters to track KV and expert heat, and direct Image physical mappings.
+% 在 GPU MMU 层，\sys{} 使用 2~MiB 大页缩减权重与 KV 的 TLB 足迹，利用可重放页故障在首次触达时按需放置 KV 区间与冷对象，以硬件访问计数器追踪 KV 与专家热度，并直接建立镜像物理映射。
+Across execution and I/O queues, it drives direct GPU doorbells, independent copy engines for compute overlapped DMA, device semaphores, runlist priorities for latency sensitive preemption, polled NVMe queues for direct storage reads, and low power CPU address waits on completion words.
+% 在执行与 I/O 队列侧，它直驱 GPU 门铃、与计算重叠 DMA 的独立拷贝引擎、设备信号量、用于延迟敏感抢占的运行列表优先级、直读存储的轮询 NVMe 队列以及在完成字上低功耗等待的 CPU 地址休眠。
 
 To match distinct tensor lifetimes without blind page fault thrashing, \sys{} exposes two complementary hardware memory pipelines to the global memory manager (\S\ref{sec:impl}).
 % 为适配不同张量生命周期且避免盲目页故障抖动，\sys{} 向全局内存管理器暴露两条互补的硬件内存流水线（\S\ref{sec:impl}）。
@@ -107,8 +111,10 @@ Direct hardware control provides fast mechanisms, but embedding scheduling and t
 % \sys{} 因此在基座机制与服务策略之间强制实行严格分离。
 Between Steps, the polling owner invokes pluggable Step Policies implemented as stateless pure functions over a narrow typed policy application binary interface (ABI).
 % 在相邻 Step 之间，轮询主控核通过窄类型策略应用程序二进制接口（ABI）调用以无状态纯函数实现的可插拔 Step 策略。
-Each policy reads a read-only snapshot of global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact declarative decision tables across five planes: residency (active, wake, and park Instance targets), admission (deadline ordered request admission and KV leases), step budget (per Step prefill, decode, and MTP draft row budgets), memory tiering (hot VRAM promotion and cold RAM retention), and queue priority (compute and copy runlist priority levels).
-% 每项策略读取包含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出的全局硬件与负载只读遥测快照，并在五个决策平面输出紧凑声明式决策表：驻留（活跃、唤醒与停放实例目标）、准入（按截止期排序的请求准入与 KV 租约）、步预算（每步预填充、解码与 MTP 草稿行预算）、内存分层（热显存提升与冷主机内存留存）与队列优先级（计算与拷贝运行列表优先级）。
+Each policy reads a read-only snapshot of global hardware and workload telemetry, including queue depths, request deadlines, VRAM headroom, access counters, and MoE router outputs, and emits compact declarative decision tables across five planes.
+% 每项策略读取包含队列深度、请求截止期、显存余量、访问计数器与 MoE 路由输出的全局硬件与负载只读遥测快照，并在五个决策平面输出紧凑声明式决策表。
+Specifically, residency tables select active, wake, and park Instance targets; admission tables order deadline driven requests and KV leases; step budget tables partition per Step prefill, decode, and MTP draft rows; tiering tables govern hot VRAM promotion and cold RAM retention; and priority tables assign compute and copy runlist levels.
+% 具体而言，驻留表选定活跃、唤醒与停放实例目标，准入表按截止期排序请求与 KV 租约，步预算表划分每步预填充、解码与 MTP 草稿行，分层表决定热显存提升与冷内存留存，优先级表指派计算与拷贝运行列表等级。
 Substrate mechanisms execute those tables mechanically, making policies lock free, offline testable, and hot swappable without touching kernel code.
 % 基座机制严格按表机械执行，使策略无锁、可离线测试且无需改动内核代码即可热替换。
 

@@ -182,12 +182,12 @@ def plot_rq2_slo():
 
     # Panel (a): Beyond 32 GiB VRAM wall — 6M Bursty (N=300) & 6M Overload (N=1,800)
     bot = d["beyond_wall_6m"]
-    xs1 = np.array([0.0, 1.52, 3.04, 4.56, 6.08])
-    w = 0.46
+    xs1 = np.array([0.0,  1.80, 3.30, 4.80, 6.30])
+    w = 0.45
     ax1.set_facecolor("#FFF8F7")
     for xi, vs, vi, g, m, ftag in zip(
         xs1, bot["server_slo_pct"], bot["interactive_slo_pct"],
-        bot["groups"], bot["models_at_90pct"], bot["fail_tags"]
+        bot["groups"], bot["models_ok"], bot["fail_tags"]
     ):
         col, hatch = STYLE[g]
         if vs > 0:
@@ -197,25 +197,26 @@ def plot_rq2_slo():
                      fontsize=7.0, fontweight="bold")
             ax1.text(xi + w / 2 + 0.12, vi + 2.5, f"{vi:.1f}", ha="center", va="bottom",
                      fontsize=7.0, color="#333333")
-            ax1.text(xi, max(vs, vi) + 22.0, f"{m} ok", ha="center", va="bottom",
-                     fontsize=7.6, fontweight="bold", color="#005288" if "modelos" in g else "#444444")
+            ax1.text(xi, max(vs, vi) + 21.0, m, ha="center", va="bottom",
+                     fontsize=7.0, fontweight="bold", linespacing=0.92,
+                     color="#005288" if "modelos" in g else "#444444")
         else:
             ax1.plot(xi, 12.0, marker="x", markersize=7.0, markeredgewidth=1.8, color="#B30000", zorder=5)
             ax1.text(xi, 28.0, f"{ftag}\n{m}", ha="center", va="bottom",
-                     fontsize=7.6, fontweight="bold", color="#B30000", linespacing=0.95)
+                     fontsize=7.4, fontweight="bold", color="#B30000", linespacing=0.95)
+    ax1.axvline(0.90, color="#999999", linestyle=":", linewidth=1.0)
     ax1.set_xticks(xs1)
-    ax1.set_xticklabels(bot["labels"], fontsize=7.6)
-    ax1.set_xlim(-0.85, 6.95)
-    ax1.set_ylim(0, 150)
+    ax1.set_xticklabels(bot["labels"], fontsize=7.5)
+    ax1.set_xlim(-0.85, 7.15)
+    ax1.set_ylim(0, 168)
     ax1.set_yticks([0, 50, 100])
     ax1.set_ylabel("SLO (%)", fontsize=8.2)
     ax1.set_title("(a) Beyond 32 GiB Wall: 6M Bursty & Overload (34.9 GiB)",
                   fontsize=8.0, fontweight="bold", color="#B30000", pad=2.5, loc="left")
     ax1.text(
-        0.78, 0.96,
-        "Solid: Srv / Dot: Int\nok: >=70% b. / >=90% ov.",
-        transform=ax1.transAxes, ha="center", va="top", fontsize=7.2, color="#222222",
-        linespacing=1.04,
+        0.81, 0.96,
+        "Solid: Srv / Dot: Int",
+        transform=ax1.transAxes, ha="center", va="top", fontsize=7.1, color="#222222",
         bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="#CCCCCC", linewidth=0.55),
     )
 
@@ -306,19 +307,19 @@ def plot_rq4_tpot():
                         fontsize=7.6, rotation=40, ha="right", rotation_mode="anchor")
     ax1.set_xlim(-0.76, 6.12)
     ax1.set_yscale("log")
-    ax1.set_ylim(1.2, 115)
-    ax1.set_yticks([2, 5, 10, 20, 50])
-    ax1.set_yticklabels(["2", "5", "10", "20", "50"], fontsize=7.6)
+    ax1.set_ylim(1.2, 420000)
+    ax1.set_yticks([2, 10, 100, 1000, 10000])
+    ax1.set_yticklabels(["2", "10", "100", "1k", "10k"], fontsize=7.6)
     ax1.yaxis.set_minor_formatter(NullFormatter())
-    ax1.set_ylabel("Latency (ms / s)", fontsize=8.0)
+    ax1.set_ylabel("Latency (ms)", fontsize=8.0)
     ax1.set_xlabel("(a) 0.6B & 27B Agent", fontsize=8.0)
-    lbls1 = ["2.3", "5.5", "2.4s", "5.8s", "9.9", "18.2"]
+    lbls1 = ["2.3", "5.5", "2.4k", "5.8k", "9.9", "18.2"]
     for xi, v, lbl in zip(xs1, s["values"], lbls1):
-        ax1.text(xi, v * 1.16, lbl, ha="center", va="bottom", fontsize=7.3, fontweight="bold")
+        ax1.text(xi, v * 1.35, lbl, ha="center", va="bottom", fontsize=7.2, fontweight="bold")
     ax1.axvline(1.59, color="#BBBBBB", linestyle=":", linewidth=0.9)
     ax1.axvline(3.81, color="#BBBBBB", linestyle=":", linewidth=0.9)
-    add_group_headers(ax1, [(0.48, "64t\n(ms)"), (2.70, "b128\n(s)"), (4.92, "27B\nTPOT")],
-                      y_axes=0.98, fontsize=7.3)
+    add_group_headers(ax1, [(0.48, "64t\nE2E"), (2.70, "b128\nTotal"), (4.92, "27B\nTPOT")],
+                      y_axes=0.98, fontsize=7.2)
 
     # Panel (b): Batch-16 Throughput (tokens/s) on 8B & 27B
     b = d["batch16_tok_s"]
@@ -421,7 +422,7 @@ def plot_motivation():
 
     wdata = DATA["motivation_waste_pct"]
     x2 = np.arange(len(wdata["labels"]))
-    bar_keys = ["baseline", "baseline_fixed", "baseline"]
+    bar_keys = ["baseline", "baseline", "baseline"]
     for xi, val, key in zip(x2, wdata["values"], bar_keys):
         col, ht = STYLE[key]
         ax2.bar(xi, val, width=0.56, color=col, hatch=ht,
@@ -433,7 +434,7 @@ def plot_motivation():
     ax2.set_yticks([0, 25, 50, 75, 100])
     ax2.set_ylabel("Share (%)", fontsize=8.2)
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(wdata["labels"], fontsize=7.8)
+    ax2.set_xticklabels(["Idle\nVRAM", "Over\nCap.", "Idle\nKV"], fontsize=7.8)
     ax2.set_xlabel("(b) Static VRAM & KV Waste", fontsize=8.0, labelpad=2)
     ax2.set_axisbelow(True)
 

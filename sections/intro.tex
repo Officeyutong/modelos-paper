@@ -2,8 +2,8 @@
 % 引言
 \label{sec:intro}
 
-Modern AI datacenters dedicate entire GPU servers to large language model (LLM) inference and training, including models whose weights and runtime state exceed a single GPU's video random access memory (VRAM).
-% 现代 AI 数据中心将整台 GPU 服务器专用于大语言模型（LLM）的推理与训练，其中包括权重与运行时状态超出单卡显存（VRAM）的模型。
+Dedicated GPU hosts run large language model (LLM) serving as their primary workload, including models whose weights and runtime state exceed a single GPU's video random access memory (VRAM).
+% 专用 GPU 主机以大语言模型（LLM）服务为核心负载，其中包括权重与运行时状态超出单卡显存（VRAM）的模型。
 Serving fleets operate diverse architectures, including dense transformers, hybrid recurrent attention models, and oversubscribed sparse Mixture of Experts (MoE) models, under bursty and skewed multi model arrivals.
 % 推理集群在突发且偏斜的多模型请求到达下运行稠密 Transformer、混合循环注意力与超显存稀疏专家混合（MoE）等多元架构。
 A dedicated AI host must therefore execute low latency inference steps while continuously loading, parking, waking, and multiplexing gigabyte scale models under strict targets for time to first token (TTFT) and time per output token (TPOT).

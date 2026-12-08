@@ -34,7 +34,7 @@
       "labels": ["Ours\n(Bursty)", "Ours\n(Lend)", "Fixed\n(Ours)", "Sleep2", "kvcached\n/Sleep1"],
       "server_slo_pct": [83.7, 66.9, 63.9, 23.9, 0.0],
       "interactive_slo_pct": [77.3, 61.3, 55.7, 13.7, 0.0],
-      "models_at_90pct": ["6/6", "4/6", "4/6", "0/6", "0/6"],
+      "models_ok": ["6/6\n>=70%", "4/6\n>=90%", "4/6\n>=90%", "0/6\n>=90%", "0/6"],
       "completed": [300, 1346, 1169, 1800, 0],
       "ttft_p50_ms": [71.0, 158.4, 188.7, 18518.6, 0.0],
       "fail_tags": ["", "", "", "", "OOM"],
@@ -76,7 +76,7 @@
   "rq4_single_model": {
     "short_and_agent_ms": {
       "labels": ["Ours", "SGL", "Ours", "llama", "Ours", "SGL"],
-      "values": [2.28, 5.48, 2.39, 5.79, 9.88, 18.21],
+      "values": [2.28, 5.48, 2390.0, 5790.0, 9.88, 18.21],
       "groups": ["modelos", "baseline", "modelos", "baseline", "modelos", "baseline"]
     },
     "batch16_tok_s": {
@@ -154,7 +154,7 @@
       "chat_tpot_med_inflation_x": 5.6,
       "batch_completed": "16/16",
       "batch_tokens_per_s": 33.13,
-      "batch_throughput_cost_pct": 3.9
+      "batch_throughput_cost_pct": 3.7
     }
   },
   "rq3_step_policy_microbench": {

@@ -53,12 +53,12 @@ Second, \sys{} unifies VRAM, host RAM, and storage as typed Model Objects beneat
 % 其次，\sys{} 将显存、主机内存与存储统一为类型化 Model Object，置其于直接驱动 GPU 2~MiB 页表、可重放页故障、访问计数器、独立拷贝引擎及轮询网卡与 NVMe 队列的可复用内核基座之上，并由仅 907 行 Rust 编写的无状态 Step 策略统筹调度。
 
 
-We evaluate \sys{} across dense, hybrid recurrent attention, and oversubscribed sparse MoE models against Linux serving engines and the identical Model Image running on Linux (\S\ref{sec:eval}).
-% 我们在稠密、混合循环注意力与超显存稀疏 MoE 三类模型上，将 \sys{} 与 Linux 服务引擎及运行在 Linux 上的相同 Model Image 进行对照评估（\S\ref{sec:eval}）。
-On the identical 27B Model Image, \sys{} lowers TTFT by 11.6\% (1.13$\times$ faster) and TPOT by 7.6\% (1.08$\times$ faster) with zero runtime interrupts, while reclaiming over 2.5~GiB of VRAM to serve 3.05$\times$ longer contexts.
-% 在完全相同的 27B Model Image 上，\sys{} 零中断将 TTFT 降低 11.6\%（快 1.13 倍）、TPOT 降低 7.6\%（快 1.08 倍），并回收超过 2.5~GiB 显存以支撑长 3.05 倍的上下文。
-Across serving workloads, \sys{} accelerates short requests and dense batches by 2.4$\times$, lowers sparse MoE latency by up to 14.83$\times$, avoids eager full context preallocation via on demand 2~MiB GPU page fault backing for a 36.2$\times$ TTFT speedup (1.16$\times$ on 20K agent traces), cuts eight model median TTFT by 4.46$\times$ to 21.8$\times$, speeds up cold starts by up to 71.7$\times$ (1.54--2.51$\times$ on sparse MoE), and wakes parked models in tens to hundreds of milliseconds, up to 34.0$\times$ faster than vLLM Sleep Level 2 on 27B and in 104~ms from host RAM on Flash (299$\times$ faster than 31.08~s fresh Strata startup because Strata lacks park and wake).
-% 横跨各类服务负载，\sys{} 将短请求与稠密批吞吐加速 2.4 倍、稀疏 MoE 延迟压低最高 14.83 倍，通过按需 2~MiB GPU 页故障支持规避急切全上下文预分配实现 36.2 倍 TTFT 加速（20K 智能体轨迹上为 1.16 倍），八模型中位 TTFT 降低 4.46 至 21.8 倍，冷启动加速最高 71.7 倍（稀疏 MoE 上 1.54--2.51 倍），并在数十至数百毫秒内唤醒停放模型，27B 上较 vLLM Sleep Level 2 快 34.0 倍，Flash 从主机内存 104~ms 热唤醒较因缺乏停放唤醒而需 31.08~s 全新启动的 Strata 快 299 倍。
+We evaluate \sys{} across dense, hybrid, and sparse MoE models against Linux engines and the identical Model Image on Linux (\S\ref{sec:eval}).
+% 我们在稠密、混合与稀疏 MoE 模型上将 \sys{} 与 Linux 引擎及 Linux 上的相同 Model Image 进行对照评估（\S\ref{sec:eval}）。
+On the identical 27B Model Image, \sys{} cuts TTFT 11.6\% (11.7\% on exact match 48K median) and TPOT 7.6\% with zero interrupts or decode shootdowns while reclaiming over 2.5~GiB VRAM for 3.05$\times$ longer contexts.
+% 在相同 27B Model Image 上，\sys{} 零中断零解码击落将 TTFT 降低 11.6\%（48K 精确匹配中位低 11.7\%）、TPOT 降低 7.6\%，并回收超 2.5~GiB 显存以支撑长 3.05 倍上下文。
+Across serving workloads, \sys{} speeds up short requests and dense batches 2.4$\times$, lowers sparse MoE latency up to 14.83$\times$, replaces eager preallocation with on demand 2~MiB page faults (36.2$\times$, 1.16$\times$ on 20K agents), protects colocated chat tails 37.4$\times$ at 2.5\% batch cost, hot loads Step Policies in 1.39~$\mu$s (30.3\% lower p99 TTFT), cuts eight model TTFT 4.46$\times$ to 21.8$\times$, speeds up cold starts up to 71.7$\times$ (1.54--2.51$\times$ sparse), frees 27.34~GiB across tool pauses in 68.5~ms (1.9--4.0$\times$ lower turn 2 TTFT), and wakes parked models 34.0$\times$ faster than vLLM Sleep Level 2 and in 104~ms from host RAM on Flash (299$\times$ faster than 31.08~s Strata startup).
+% 横跨服务负载，\sys{} 将短请求与稠密批提速 2.4 倍、稀疏 MoE 延迟降最高 14.83 倍，以按需 2~MiB 页故障替代急切预分配（36.2 倍；20K 智能体 1.16 倍），以 2.5\% 批代价保护混部聊天尾延迟 37.4 倍，1.39~$\mu$s 热加载 Step 策略（降 p99 TTFT 30.3\%），八模型 TTFT 降 4.46 至 21.8 倍，冷启动加速最高 71.7 倍（稀疏 1.54--2.51 倍），工具停顿 68.5~ms 释放 27.34~GiB（二轮 TTFT 低 1.9--4.0 倍），唤醒较 vLLM Sleep Level 2 快 34.0 倍且 Flash 主机内存 104~ms 热唤醒较 Strata 31.08~s 启动快 299 倍。
 
 This paper makes three contributions:
 % 本文做出以下三项贡献：

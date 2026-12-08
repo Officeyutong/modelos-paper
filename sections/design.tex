@@ -19,8 +19,8 @@ Four OS design goals derived from our motivation (\S\ref{sec:motivation}) govern
 
 These four goals create two direct design tensions: achieving ring 0 efficiency and millisecond model switching (Goals 1 and 2) without rewriting compiled CUDA operators or losing containment (Goal 4), and uniting semantic visibility with direct hardware control (Goal 2) without hardcoding serving heuristics into the OS (Goal 3).
 % 这四项目标带来两大直接设计张力：在不重写已编译 CUDA 算子且不牺牲隔离性的前提下（目标 4）获得 ring 0 效率与毫秒级模型切换（目标 1 与目标 2）；以及在不把服务启发式硬编码进内核的前提下（目标 3）统一语义可见性与直接硬件控制（目标 2）。
-Figure~\ref{fig:arch}(b) shows how \sys{} resolves both tensions through a two layer ring 0 architecture.
-% 图~\ref{fig:arch}(b) 展示了 \sys{} 如何通过双层 ring 0 架构化解这两大张力。
+Figure~\ref{fig:arch}(b) illustrates how \sys{} separates model declarations and scheduling policies from the mechanisms responsible for GPU execution and memory management through a two layer ring 0 architecture.
+% 图~\ref{fig:arch}(b) 说明了 \sys{} 如何通过双层 ring 0 架构将模型声明和调度策略与负责 GPU 执行和内存管理的机制分离。
 The lower \emph{\sys{} kernel substrate} owns bare hardware directly and provides five first-class OS abstractions (\S\ref{sec:abstractions}), while the upper \emph{pluggable serving layer} supplies declarative Model Images and stateless Step Policies so engineers add new architectures or swap scheduling and tiering logic atop the same substrate.
 % 下层 \emph{\sys{} 内核基座}直接掌控裸硬件并提供五种一等操作系统抽象（\S\ref{sec:abstractions}），上层\emph{可插拔服务层}提供声明式 Model Image 与无状态 Step 策略，使工程师在同一基座上扩展新架构或替换调度与分层逻辑。
 On request arrival, one dedicated lock free polling owner core parses and tokenizes the request, queries active Step Policies for admission and placement tables, binds a Relocatable Canonical Program to live Model Objects, submits directly to the GPU, and streams tokens back while compute runs asynchronously on the GPU and dedicated CPU workers.
@@ -34,8 +34,8 @@ To expose model semantics to the kernel substrate without tying the OS to any si
 % 为在不将操作系统绑定到任何单一服务引擎的前提下向内核基座暴露模型语义，\sys{} 以五种可复用抽象取代可执行文件、进程、匿名虚拟内存页、静态图与线程调度器。
 A \emph{Model Image} is an immutable offline packaged bundle carrying unmodified production operator kernels (e.g., cuBLAS, SGLang, vLLM, and Strata binaries), compute graph recipes, weight layouts, and tokenizer metadata, satisfying Goal 4 with no custom kernel rewrites and adding new model families declaratively (Goal 3).
 % \emph{Model Image} 是离线打包的不可变包，携带未修改生产算子内核（如 cuBLAS、SGLang、vLLM 与 Strata 二进制）、计算图配方、权重布局与分词元数据，无需重写算子即可满足目标 4 并以声明式方式接入新模型家族（目标 3）。
-A \emph{Model Instance} is a live instantiation of a Model Image whose residency, active programs, and worker assignments adapt dynamically across Active and Parked states (Goal 2).
-% \emph{Model Instance} 是 Model Image 的活体实例，其内存驻留、活跃程序与工作核分配随负载动态调整，并在 Active 与 Parked 状态间快速切换（目标 2）。
+A \emph{Model Instance} represents a loaded Model Image and tracks its residency state, executable programs, and assigned workers. \sys{} maintains these records as an instance transitions between Active and Parked states (Goal 2).
+% \emph{Model Instance} 表示已加载的模型映像，并跟踪其驻留状态，可执行程序和已分配的工作进程。\sys{} 会在实例在活动状态和停用状态之间转换时维护这些记录（目标 2）。
 A \emph{Model Object} is a typed memory unit, such as a weight tensor, KV block, prefix snapshot, MoE expert slab, or program buffer, with an explicit physical location across VRAM, host RAM, and NVMe extents (Goal 2).
 % \emph{Model Object} 是带类型的内存单元（权重张量、KV 块、前缀快照、MoE 专家分片或程序缓冲），在显存、主机内存与 NVMe 区间中维护显式物理位置（目标 2）。
 A \emph{Step} is one execution round structured as a hardware dependency graph spanning GPU launches, CPU worker slices, asynchronous DMA transfers, and network frames (Goals 1 and 3).
@@ -45,8 +45,8 @@ Finally, a \emph{Relocatable Canonical Program} (\S\ref{sec:reloc}) decouples co
 
 Inference \emph{Requests} advance through Steps under one unified progress frontier spanning prefill, decode, prefix reuse, and speculative decoding (the same Step interface also extends to fine tuning Jobs, \S\ref{sec:impl}).
 % 推理 \emph{Request} 在覆盖预填充、解码、前缀复用与投机解码的统一进度前沿下经由 Step 推进（同一 Step 接口亦可扩展至微调 Job，\S\ref{sec:impl}）。
-Together, these five abstractions give the OS semantic visibility over every byte and compute cycle while serving as a reusable foundation for serving systems.
-% 这五种抽象共同赋予操作系统对每字节与每计算周期的语义可见性，并构成构建服务系统的可复用基座。
+Together, these five abstractions expose Model Object types, residency states, and execution dependencies to the kernel's resource managers while serving as a reusable foundation for serving systems.
+% 这五种抽象共同将模型对象类型，驻留状态和执行依赖关系暴露给内核资源管理器，并构成服务系统的可复用基座。
 
 \subsection{Relocatable Canonical Programs and Model Context Switches}
 % 可重定位规范程序与模型上下文切换
